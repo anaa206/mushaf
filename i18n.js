@@ -3,8 +3,8 @@
 const STR = {
 en: {
   dir: "ltr", app: "Mushaf", nav: "Navigation", menu: "Menu", page: "Page", juz: "Juz", hizb: "Hizb", ayah: "Ayah", go: "Go", back: "Back", closeMenu: "Close menu", ayahOpts: "Ayah options",
-  noLoad: "The mushaf couldn’t load. Check your connection and reopen it.", noPage: "This page couldn’t load. Check your connection and try again.", last: "This is the last page.",
-  coverLabel: "The Noble Quran, closed. Press Enter to open.", pageLabel: (p, s) => `Page ${p}, ${s}`, pickSurah: s => `Surah ${s}. Choose another surah`,
+  noLoad: "The mushaf couldn’t load. Check your connection and reopen it.", noPage: "This page couldn’t load. Check your connection and try again.",
+  coverLabel: "The Noble Quran, closed. Press Enter to open.", backLabel: "The mushaf closed, back cover. Press Enter to open the last page.", pageLabel: (p, s) => `Page ${p}, ${s}`, pickSurah: s => `Surah ${s}. Choose another surah`,
   ask: (k, max, s) => k === "ayah" ? `Ayah in ${s}, 1 to ${max}` : `${STR.en[k]}, 1 to ${max}`, range: max => `Enter a number from 1 to ${max}.`,
   mark: "Bookmark this ayah", unmark: "Remove bookmark", marked: "Bookmarked", unmarked: "Bookmark removed", pinPlace: "Place pin here", pinMove: "Move pin here", pinOff: "Remove pin", pinned: "Pin placed", unpinned: "Pin removed",
   goPin: "Go to pin", pinHint: "Hold an ayah to place it", pinAt: (a, p) => `${a}, page ${p}`, marks: "Bookmarks", none: "None yet", settings: "Settings", about: "About and credits", shut: "Close the mushaf", emptyMarks: "Hold your finger on an ayah to bookmark it.", unmarkOne: a => `Remove bookmark ${a}`,
@@ -21,7 +21,7 @@ en: {
 <h3>Ayah index</h3>
 <p>Checked against the Complex’s developer text database, Uthmanic Hafs version 18 (<a href="https://github.com/thetruetruth/quran-data-kfgqpc" target="_blank" rel="noopener">open copy</a>). All 6,236 ayat matched on page and line.</p>
 <h3>Cover</h3>
-<p>Cover picture made for this app with Muse, Meta’s AI image generator. The title is set in the Complex’s font, named below.</p>
+<p>Cover pictures made for this app with Muse, Meta’s AI image generator. The title is set in the Complex’s font, named below.</p>
 <h3>Font for surah names and cover title</h3>
 <p>KFGQPC HAFS Uthmanic Script, version 18. © King Fahd Glorious Quran Printing Complex. Used unmodified under its free licence. It may not be sold or altered.</p>
 <h3>Open-source work</h3>
@@ -31,8 +31,8 @@ en: {
 },
 ar: {
   dir: "rtl", app: "المصحف", nav: "التنقل", menu: "القائمة", page: "الصفحة", juz: "الجزء", hizb: "الحزب", ayah: "الآية", go: "انتقال", back: "رجوع", closeMenu: "إغلاق القائمة", ayahOpts: "خيارات الآية",
-  noLoad: "تعذّر فتح المصحف. تحقّق من اتصالك ثم افتحه من جديد.", noPage: "تعذّر فتح هذه الصفحة. تحقّق من اتصالك ثم حاول مرة أخرى.", last: "هذه آخر صفحة.",
-  coverLabel: "القرآن الكريم، مغلق. اضغط Enter لفتحه.", pageLabel: (p, s) => `الصفحة ${p}، سورة ${s}`, pickSurah: s => `سورة ${s}. اختر سورة أخرى`,
+  noLoad: "تعذّر فتح المصحف. تحقّق من اتصالك ثم افتحه من جديد.", noPage: "تعذّر فتح هذه الصفحة. تحقّق من اتصالك ثم حاول مرة أخرى.",
+  coverLabel: "القرآن الكريم، مغلق. اضغط Enter لفتحه.", backLabel: "المصحف مغلق، الغلاف الخلفي. اضغط Enter لفتح آخر صفحة.", pageLabel: (p, s) => `الصفحة ${p}، سورة ${s}`, pickSurah: s => `سورة ${s}. اختر سورة أخرى`,
   ask: (k, max, s) => k === "ayah" ? `رقم الآية في سورة ${s}، من ١ إلى ${max}` : `رقم ${STR.ar[k]}، من ١ إلى ${max}`, range: max => `أدخل رقمًا من ١ إلى ${max}.`,
   mark: "أضف علامة مرجعية", unmark: "أزل العلامة المرجعية", marked: "أُضيفت العلامة المرجعية", unmarked: "أُزيلت العلامة المرجعية", pinPlace: "ضع موضع التوقف هنا", pinMove: "انقل موضع التوقف إلى هنا", pinOff: "أزل موضع التوقف", pinned: "حُدِّد موضع التوقف", unpinned: "أُزيل موضع التوقف",
   goPin: "الانتقال إلى موضع التوقف", pinHint: "اضغط مطوّلًا على آية لتحديده", pinAt: (a, p) => `${a}، الصفحة ${p}`, marks: "العلامات المرجعية", none: "لا توجد علامات بعد", settings: "الإعدادات", about: "حول التطبيق والمصادر", shut: "إغلاق المصحف", emptyMarks: "اضغط مطوّلًا على آية لإضافة علامة مرجعية.", unmarkOne: a => `أزل العلامة المرجعية: ${a}`,
@@ -49,7 +49,7 @@ ar: {
 <h3>فهرس الآيات</h3>
 <p>رُوجع على قاعدة بيانات المجمع للمطورين، الخط العثماني برواية حفص، الإصدار ١٨ (<a href="https://github.com/thetruetruth/quran-data-kfgqpc" target="_blank" rel="noopener">نسخة مفتوحة</a>). وتطابقت الآيات كلها، وعددها ٦٢٣٦، في الصفحة والسطر.</p>
 <h3>الغلاف</h3>
-<p>صورة الغلاف أُعدّت لهذا التطبيق بأداة الذكاء الاصطناعي <bdi>Muse</bdi> من شركة <bdi>Meta</bdi>. أما العنوان فمكتوب بخط المجمع المذكور أدناه.</p>
+<p>صور الغلاف أُعدّت لهذا التطبيق بأداة الذكاء الاصطناعي <bdi>Muse</bdi> من شركة <bdi>Meta</bdi>. أما العنوان فمكتوب بخط المجمع المذكور أدناه.</p>
 <h3>خط أسماء السور وعنوان الغلاف</h3>
 <p>خط حفص بالرسم العثماني، الإصدار ١٨. جميع الحقوق محفوظة لمجمع الملك فهد لطباعة المصحف الشريف. استُخدم دون تعديل وفق رخصته المجانية، ولا يجوز بيعه ولا تعديله.</p>
 <h3>أعمال مفتوحة المصدر</h3>

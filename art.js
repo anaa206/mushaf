@@ -202,7 +202,8 @@ function paintCover(w, h, dpr, round, font) {
 }
 
 // The cover pictures. "tall" fills an upright phone; "book" is shown whole everywhere else. The title is set in type, in the empty oval.
-const COVERS = { tall: { src: "cover-tall.webp", w: 1056, h: 2288, oval: [530.5, 1120, 118] }, book: { src: "cover-book.webp", w: 1232, h: 1760, oval: [617.5, 884.5, 150] }, leather: { src: "cover-leather.webp" } };
+const COVERS = { tall: { src: "cover-tall.webp", w: 1056, h: 2288, oval: [530.5, 1120, 118] }, book: { src: "cover-book.webp", w: 1232, h: 1760, oval: [617.5, 884.5, 150] }, leather: { src: "cover-leather.webp" },
+  backTall: { src: "cover-back-tall.webp", w: 1056, h: 2288 }, backBook: { src: "cover-back-book.webp", w: 1232, h: 1760 } };
 const pics = {};
 function pic(k) { return pics[k] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete pics[k]; no(Error(k)); }; i.src = COVERS[k].src; }); }
 async function pictureCover(w, h, dpr, full, font) {
@@ -226,5 +227,16 @@ async function pictureCover(w, h, dpr, full, font) {
   const say = () => { g.fillText("ٱلۡقُرۡءَانُ", X, Y - R * .13); g.fillText("ٱلۡكَرِيمُ", X, Y + R * .7); };
   g.save(); g.shadowColor = "rgba(0,14,6,.85)"; g.shadowBlur = R * .05; g.shadowOffsetX = R * .012; g.shadowOffsetY = R * .03; g.fillStyle = gold; say(); g.restore();
   const gr = g.createLinearGradient(w, 0, w * .965, 0); [[0, .42], [.35, .1], [.6, .26], [1, 0]].forEach(([p, o]) => gr.addColorStop(p, `rgba(0,18,8,${o})`)); g.fillStyle = gr; g.fillRect(w * .965, 0, w * .035, h);
+  return c;
+}
+
+// The back board: plain leather, its spine on the left.
+async function backCover(w, h, dpr, full) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+  if (!full) { g.beginPath(); g.roundRect(0, 0, w, h, [3 * dpr, 9 * dpr, 9 * dpr, 3 * dpr]); g.clip(); }
+  const k = full && w / h < .55 ? "backTall" : "backBook", K = COVERS[k];
+  try { const im = await pic(k), s = Math.max(w / K.w, h / K.h); g.drawImage(im, (w - K.w * s) / 2, (h - K.h * s) / 2, K.w * s, K.h * s); }
+  catch { g.fillStyle = "#05321a"; g.fillRect(0, 0, w, h); g.save(); g.scale(dpr / 1.6, dpr / 1.6); g.fillStyle = g.createPattern(grainTile("leather"), "repeat"); g.fillRect(0, 0, w * 2, h * 2); g.restore(); }
+  const gr = g.createLinearGradient(0, 0, w * .035, 0); [[0, .42], [.35, .1], [.6, .26], [1, 0]].forEach(([p, o]) => gr.addColorStop(p, `rgba(0,18,8,${o})`)); g.fillStyle = gr; g.fillRect(0, 0, w * .035, h);
   return c;
 }

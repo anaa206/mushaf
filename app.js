@@ -111,13 +111,14 @@ async function sheet(p) { // a finished page image at the current size
   return c;
 }
 const trace = (g, polys) => polys.forEach(q => { for (let i = 0; i < q.length; i += 2) i ? g.lineTo(q[i], q[i + 1]) : g.moveTo(q[i], q[i + 1]); g.closePath(); });
-const flush = () => { sheets.forEach(c => gl.drop(c)); sheets.clear(); cover = null; };
-let cover = null;
+const flush = () => { sheets.forEach(c => gl.drop(c)); sheets.clear(); cover = {}; };
+let cover = {}, side = "front"; // which board faces up while the mushaf is closed
 async function coverSheet() {
-  if (cover) return cover;
+  const f = side; if (cover[f]) return cover[f];
   const g0 = G, d = Math.min(devicePixelRatio || 1, 3), w = Math.round(G.c.w * d), h = Math.round(G.c.h * d); let c;
-  try { c = await pictureCover(w, h, d, G.full, "Hafs"); } catch { c = paintCover(w, h, d, G.full ? 0 : 9 * d, "Hafs"); } // drawn cover if the picture can't load
-  return g0 === G ? cover = c : coverSheet();
+  if (f === "back") c = await backCover(w, h, d, G.full);
+  else try { c = await pictureCover(w, h, d, G.full, "Hafs"); } catch { c = paintCover(w, h, d, G.full ? 0 : 9 * d, "Hafs"); } // drawn cover if the picture can't load
+  return g0 === G && f === side ? cover[f] = c : coverSheet();
 }
 let endp = null;
 function endpaper() { if (!endp || endp.width !== Math.round(G.w * dpr) || endp.t !== theme) { endp = el("canvas"); endp.width = Math.round(G.w * dpr); endp.height = Math.round(G.h * dpr); endp.t = theme; paperBase(endp.getContext("2d"), endp.width, endp.height, dpr, theme, -1); } return endp; }
@@ -143,7 +144,8 @@ async function show() { // lay the current opening on the desk
       mk(left - L, L); if (G.two) mk(left + wide, R);
     }
   }
-  cs.forEach((c, i) => { c.style.cssText = `left:${G.two && !closed ? G.x + (i ? 0 : G.w) : left}px;top:${B.y}px;width:${B.w}px;height:${B.h}px`; c.setAttribute("role", "img"); c.setAttribute("aria-label", closed ? L().coverLabel : L().pageLabel(num(c.page), sName(surahAt(c.page)))); book.append(c); });
+  cs.forEach((c, i) => { c.style.cssText = `left:${G.two && !closed ? G.x + (i ? 0 : G.w) : left}px;top:${B.y}px;width:${B.w}px;height:${B.h}px`; c.setAttribute("role", "img"); c.setAttribute("aria-label", closed ? (side === "back" ? L().backLabel : L().coverLabel) : L().pageLabel(num(c.page), sName(surahAt(c.page)))); book.append(c); });
+  if (!closed && cur > LAST - 6) pic(G.full && G.W / G.H < .55 ? "backTall" : "backBook").catch(() => {});
   if (!closed) { label(); setTimeout(() => { if (mine === show.n) for (const p of [cur + step(), cur - step()]) if (p >= 1 && p <= LAST) faces(p).forEach(q => sheet(q).then(c => gl.ok && gl.tex(c)).catch(() => {})); }, 120); }
 }
 
@@ -244,9 +246,9 @@ async function goTo(p) { // travel to any page with a single turn
   catch { turning = null; say(L().noPage, 4000); }
 }
 function flip(dir) {
-  if (closed) return dir > 0 ? open() : 0;
+  if (closed) return dir > 0 === (side === "front") ? open() : 0;
   const p = norm(cur) + dir * step();
-  if (p < 1) return shut(); if (p > LAST) return say(L().last);
+  if (p < 1) return shut(); if (p > LAST) return shutBack();
   return goTo(p);
 }
 // the cover
@@ -255,8 +257,16 @@ async function board(opening) {
   let cs; try { cs = await Promise.all(faces(cur).map(sheet)); } catch { turning = null; return say(L().noPage, 4000); }
   if (turning !== hold) return; hide();
   if (still()) { turning = null; closed = !opening; scroller.scrollTop = 0; return show(); }
-  const { two } = G, cv = await coverSheet(), home = two ? G.W / 2 : G.x + G.w, y0 = opening ? 0 : -scroller.scrollTop;
+  const { two } = G, atBack = side === "back"; let cv, opp;
+  try { cv = await coverSheet(); if (atBack) opp = two ? cs[0] : await sheet(LAST - 1); } catch { turning = null; return say(L().noPage, 4000); }
+  if (turning !== hold) return;
+  const home = two ? G.W / 2 : G.x + G.w, y0 = opening ? 0 : -scroller.scrollTop;
   const T = { t: 0, draw(t) {
+    if (atBack) { // the last leaf and its board swing over to the right, and the book settles face down
+      const k = opening ? 1 - t : t, e = k * k * (3 - 2 * k), mix = (a, b) => a + (b - a) * e, C = G.c, w = mix(G.w, C.w), h = mix(G.h, C.h), y = mix(G.y, C.y), hx = mix(home, C.x), up = y + y0 * (1 - e); gl.begin();
+      const o = { stiff: true, grab: 0 }, tip = gl.leaf(0, 0, hx, 0, w, h, k, { ...o, measure: true }), sh = { tip, hinge: hx, lift: k > .995 ? 0 : Math.sin(Math.PI * Math.max(0, k - .12)) };
+      gl.flat(opp, hx, up, w, h, sh); gl.leaf(two ? cs[1] : cs[0], cv, hx, up, w, h, k, o); return;
+    }
     const k = opening ? t : 1 - t, e = k * k * (3 - 2 * k), mix = (a, b) => a + (b - a) * e, C = G.c, w = mix(C.w, G.w), h = mix(C.h, G.h), y = mix(C.y, G.y), hx = mix(C.x + C.w, home); gl.begin(); // the book grows to reading size as it opens
     const o = { stiff: true, grab: 0 }, tip = gl.leaf(0, 0, hx, 0, w, h, k, { ...o, measure: true }), sh = { tip, hinge: hx, lift: Math.sin(Math.PI * Math.min(1, k + .12)) * (k > .995 ? 0 : 1) };
     gl.flat(two ? cs[1] : cs[0], hx - w, y + y0 * e, w, h, sh); gl.leaf(cv, two ? cs[0] : endpaper(), hx, y, w, h, k, o);
@@ -266,7 +276,8 @@ async function board(opening) {
   closed = !opening; scroller.scrollTop = 0; await show(); book.style.visibility = "";
   requestAnimationFrame(() => requestAnimationFrame(() => { $("#gl").style.visibility = "hidden"; turning = null; }));
 }
-const open = () => board(true), shut = () => board(false);
+const open = () => { if (!turning && side === "back") cur = st.page = LAST; return board(true); };
+const shut = () => { if (turning) return; side = "front"; return board(false); }, shutBack = () => { if (turning) return; side = "back"; return board(false); };
 
 // ---- touch -----------------------------------------------------------------
 let down = null;
