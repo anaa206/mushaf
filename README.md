@@ -1,1 +1,20 @@
-# mushaf
+# Mushaf
+
+A quiet, minimalist Quran reader: the 604-page Madinah Mushaf (Hafs), in English and Arabic.
+
+**Open it:** https://anaa206.github.io/mushaf/
+
+- iPhone (Safari): Share, then Add to Home Screen
+- Android (Chrome): menu, then Install app
+- To read offline: open it from the home screen, then Menu, Save for offline reading
+
+## Sources
+
+- **Mushaf pages:** King Fahd Glorious Qur'an Printing Complex, Madinah. Digital Mushaf master files, Hafs, 1441 AH release. Script by 'Uthman Taha. [Usage rights](https://qurancomplex.gov.sa/mushaf-printing). SVG conversion: [yaqiin/quran-svg](https://github.com/yaqiin/quran-svg)
+- **Surah-name and title font:** KFGQPC HAFS Uthmanic Script v18 © KFGQPC. Free to use and share; must not be sold or modified
+- **Ayah positions:** [quran-ws/quran-svg](https://github.com/quran-ws/quran-svg) (CC BY 4.0, adapted)
+- **Juz and hizb index:** [quran-meta](https://github.com/quran-center/quran-meta) (MIT)
+- **Menu lettering:** Alegreya Sans and Noto Naskh Arabic (SIL Open Font License 1.1)
+- **Cover picture:** made with Muse, Meta's AI image generator
+
+This app is independent and is not made or endorsed by the King Fahd Complex. If you see a difference from your printed mushaf, follow the printed mushaf.

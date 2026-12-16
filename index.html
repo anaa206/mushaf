@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mushaf</title>
+<meta name="claude:search" content="A quiet Quran reader showing the 604-page Madinah Mushaf (Hafs, Uthmani script) from the King Fahd Complex. It opens on a gold-tooled green cover, pages turn like paper, and it reads upright, sideways or as an open two-page book. Jump by surah, page, juz, hizb or ayah; long-press an ayah to bookmark or pin it. Menus in English or Arabic. Also known as: Quran app, mus'haf, Qur'an reader.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mushaf">
+<meta name="theme-color" content="#f5ead0">
+<style>
+@font-face{font-family:Hafs;src:url(uthmanic-hafs-v18.woff2) format("woff2");font-display:block}
+@font-face{font-family:Sans;src:url(alegreya-sans-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+100-2BA,U+1E00-1EFF;font-weight:400}
+@font-face{font-family:Sans;src:url(alegreya-sans-latin-ext-500-normal.woff2) format("woff2");unicode-range:U+100-2BA,U+1E00-1EFF;font-weight:500}
+@font-face{font-family:Sans;src:url(alegreya-sans-latin-400-normal.woff2) format("woff2");unicode-range:U+0-FF,U+2BB-2BC,U+2000-206F;font-weight:400}
+@font-face{font-family:Sans;src:url(alegreya-sans-latin-500-normal.woff2) format("woff2");unicode-range:U+0-FF,U+2BB-2BC,U+2000-206F;font-weight:500}
+@font-face{font-family:Naskh;src:url(noto-naskh-arabic-arabic-400-normal.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Naskh;src:url(noto-naskh-arabic-arabic-500-normal.woff2) format("woff2");font-weight:500}
+:root{--paper:#f5ead0;--ink:#2a2018;--tint:#dfcb98;--desk:#a98f6b;--desk2:#8d7452;--mark:#9a3b2c;--pin:#2f6b5e;--soft:rgba(60,40,15,.14);--quiet:#6d5a41;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--desk2)}
+body{font:400 17px/1.4 Sans,Naskh,"Gill Sans",Optima,system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--pin);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+.ar{font-family:Hafs,serif;direction:rtl;line-height:1.5}
+
+#desk{position:fixed;inset:0;background:radial-gradient(120% 90% at 50% 35%,var(--desk),var(--desk2))}
+#scroll{position:absolute;inset:0;overflow:hidden;touch-action:none;outline:0}
+#scroll:focus-visible{outline:0;border-radius:0}
+#scroll.tall{overflow-y:auto;touch-action:pan-y;scrollbar-width:none}
+#scroll::-webkit-scrollbar{display:none}
+#book{position:absolute;left:0;top:0}
+#book canvas{position:absolute;display:block}
+#rim{position:absolute;background:#123d30;border-radius:7px;box-shadow:0 22px 50px -12px rgba(25,14,2,.55),0 4px 12px rgba(25,14,2,.3)}
+.edge{position:absolute;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--paper) 88%,#000) 0 1px,color-mix(in srgb,var(--paper) 70%,#5b4320) 1px 2px)}
+#sel{position:absolute;pointer-events:none;mix-blend-mode:multiply}
+#sel path{fill:var(--pin);fill-opacity:.2}
+.night #sel{mix-blend-mode:screen}
+#gl{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;visibility:hidden}
+
+#bar{position:fixed;z-index:5;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 8px) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));background:var(--paper);box-shadow:0 1px 0 var(--soft),0 10px 30px -14px rgba(40,25,5,.5);display:grid;grid-template-columns:1fr 44px;align-items:center;column-gap:8px;transform:translateY(-105%);opacity:0;visibility:hidden;transition:transform .38s cubic-bezier(.2,.7,.2,1),opacity .3s,visibility 0s .38s}
+#bar.on{transform:none;opacity:1;visibility:visible;transition:transform .38s cubic-bezier(.2,.7,.2,1),opacity .3s}
+#surah{justify-self:start;display:flex;align-items:center;gap:10px;min-height:44px;max-width:100%}
+#surah .ar{font-size:25px;white-space:nowrap}
+#surah .en{color:var(--quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#surah svg{flex:none}
+#surah .en:empty{display:none}
+bdi{white-space:nowrap}
+#more{grid-column:2;grid-row:1;width:44px;height:44px;display:grid;place-items:center}
+#chips{grid-column:1/-1;grid-row:2;display:flex;gap:6px}
+#chips button{flex:1;min-height:44px;border-radius:9px;background:color-mix(in srgb,var(--tint) 38%,transparent);color:var(--quiet);white-space:nowrap;font-size:15px}
+#chips b{font-weight:500;color:var(--ink);font-size:17px}
+#chips button[aria-expanded=true]{background:var(--tint);color:var(--ink)}
+@media(min-width:720px){#bar{grid-template-columns:1fr auto 44px;padding-block:calc(env(safe-area-inset-top) + 8px) 8px}#chips{grid-column:2;grid-row:1}#more{grid-column:3}#chips button{flex:none;padding:0 16px}}
+
+.pop{position:fixed;z-index:6;background:var(--paper);border-radius:14px;box-shadow:0 0 0 1px var(--soft),0 24px 60px -16px rgba(40,25,5,.6);animation:in .22s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+#list{width:min(380px,calc(100vw - 20px));max-height:min(560px,calc(100dvh - 140px));overflow-y:auto;overscroll-behavior:contain;padding:6px;scrollbar-width:thin;scrollbar-color:var(--tint) transparent}
+#list button{width:100%;display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;min-height:48px;padding:2px 10px;border-radius:9px;text-align:start}
+#list button:hover{background:color-mix(in srgb,var(--tint) 30%,transparent)}
+#list [aria-current]{background:color-mix(in srgb,var(--tint) 60%,transparent)}
+#list i{font-style:normal;color:var(--quiet);font-variant-numeric:tabular-nums}
+#list .ar{font-size:22px}
+#num{width:min(250px,calc(100vw - 20px));padding:14px}
+#num label{display:block;margin-bottom:8px}
+#num div{display:flex;gap:8px}
+#num input{flex:1;width:0;height:46px;border:1px solid var(--quiet);border-radius:9px;background:transparent;font-size:20px;text-align:center;-webkit-user-select:text;user-select:text}
+.go{min-height:46px;padding:0 18px;border-radius:9px;background:#17493a;color:#f6ecd2;font-weight:500}
+#num p{margin:8px 0 0;color:var(--mark);font-size:15px}
+#num p:empty{display:none}
+#ayah{width:248px;padding:8px}
+#ayah p{margin:4px 10px 6px;color:var(--quiet);font-size:15px}
+#ayah button{display:flex;gap:12px;align-items:center;width:100%;min-height:46px;padding:0 10px;border-radius:9px}
+#ayah button:hover{background:color-mix(in srgb,var(--tint) 35%,transparent)}
+
+#veil{position:fixed;z-index:7;inset:0;background:rgba(30,18,4,.35);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+#veil.on{opacity:1;visibility:visible;transition:opacity .3s}
+#menu{position:fixed;z-index:8;top:0;right:0;bottom:0;width:min(390px,100vw);background:var(--paper);padding:calc(env(safe-area-inset-top) + 8px) max(20px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) 20px;overflow-y:auto;overscroll-behavior:contain;transform:translateX(102%);visibility:hidden;transition:transform .36s cubic-bezier(.2,.7,.2,1),visibility 0s .36s}
+#menu.on{transform:none;visibility:visible;transition:transform .36s cubic-bezier(.2,.7,.2,1)}
+#menu header{display:flex;align-items:center;gap:4px;min-height:48px;margin-bottom:8px}
+#menu h2{flex:1;margin:0;font-size:23px;font-weight:500}
+#menu header button{width:44px;height:44px;display:grid;place-items:center;margin-inline-start:-12px}
+#menu header button:last-child{margin-inline:0 -12px}
+.row{display:flex;width:100%;align-items:center;gap:14px;min-height:58px;text-align:start;border-bottom:1px solid var(--soft);font-size:18px}
+.row span{flex:1}
+.row small{display:block;color:var(--quiet);font-size:15px}
+.row .ar{flex:none;font-size:23px}
+.item{display:flex;align-items:center;border-bottom:1px solid var(--soft)}
+.item .row{border:0}
+.x{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--quiet);margin-inline-end:-10px}
+fieldset{border:0;margin:0 0 24px;padding:0}
+legend{padding:0;margin-bottom:8px;font-size:18px}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--tint) 38%,transparent)}
+.seg button{flex:1;min-height:44px;border-radius:9px;line-height:1.15;padding:4px;font-size:16px}
+.seg [aria-pressed=true]{background:var(--paper);box-shadow:0 1px 4px rgba(40,25,5,.28);font-weight:500}
+.papers{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.papers button{border-radius:10px;height:76px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:15px;box-shadow:inset 0 0 0 1px rgba(60,40,15,.3)}
+.papers [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--pin)}
+.hint{margin:8px 0 0;color:var(--quiet);font-size:15px}
+.about h3{font-size:18px;font-weight:500;margin:22px 0 4px}
+.about p{margin:0 0 8px}
+.about a{color:var(--pin)}
+.about{-webkit-user-select:text;user-select:text}
+.empty{color:var(--quiet);margin:10px 0}
+#say{position:fixed;z-index:4;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:22px;opacity:0;transition:opacity .3s;pointer-events:none;width:max-content;max-width:calc(100vw - 32px);text-align:center}
+#say.on{opacity:1}
+[dir=rtl] [data-back] svg{transform:scaleX(-1)}
+[dir=rtl] #numin{direction:ltr}
+.night{--pin:#7fb3a2;--mark:#d98a70;--quiet:#ab977a;--soft:rgba(230,205,160,.16);color-scheme:dark}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="desk"></div>
+<main id="scroll" tabindex="0" aria-label="Mushaf"><div id="book"></div></main>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<nav id="bar" aria-label="Navigation">
+  <button id="surah" aria-haspopup="listbox" aria-expanded="false"><span class="ar" lang="ar"></span><span class="en"></span><svg width="12" height="8" viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg></button>
+  <div id="chips">
+    <button data-k="page" aria-expanded="false">Page <b></b></button>
+    <button data-k="juz" aria-expanded="false">Juz <b></b></button>
+    <button data-k="hizb" aria-expanded="false">Hizb <b></b></button>
+    <button data-k="ayah" aria-expanded="false">Ayah <b></b></button>
+  </div>
+  <button id="more" aria-label="Menu"><svg width="24" height="18" viewBox="0 0 24 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2h20M2 9h20M2 16h20"/></svg></button>
+</nav>
+
+<div id="list" class="pop" hidden></div>
+<form id="num" class="pop" hidden novalidate><label for="numin"></label><div><input id="numin" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off"><button class="go">Go</button></div><p role="alert"></p></form>
+<div id="ayah" class="pop" role="dialog" aria-label="Ayah options" hidden></div>
+<div id="veil"></div>
+<aside id="menu" aria-label="Menu"></aside>
+<div id="say" role="status"></div>
+
+<script src="art.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
