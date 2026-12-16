@@ -8,8 +8,8 @@ const book = $("#book"), scroller = $("#scroll"), bar = $("#bar"), menu = $("#me
 
 // ---- saved state -----------------------------------------------------------
 const KEY = "mushaf.v1";
-let st = { page: 1, pin: null, marks: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "cream", turn: "paper", layout: "auto", fit: "auto" }, u: 0 };
-const adopt = o => { if (o && typeof o === "object") st = { ...st, ...o, page: clamp(o.page | 0 || 1, 1, LAST), marks: Array.isArray(o.marks) ? o.marks : [], set: { ...st.set, ...(o.set || {}) } }; if (!THEMES[st.set.paper]) st.set.paper = "cream"; if (!STR[st.set.lang]) st.set.lang = "en"; };
+let st = { page: 1, pin: null, marks: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "cream", turn: "paper", layout: "auto", fit: "close" }, u: 0 };
+const adopt = o => { if (o && typeof o === "object") st = { ...st, ...o, page: clamp(o.page | 0 || 1, 1, LAST), marks: Array.isArray(o.marks) ? o.marks : [], set: { ...st.set, ...(o.set || {}) } }; if (!THEMES[st.set.paper]) st.set.paper = "cream"; if (!STR[st.set.lang]) st.set.lang = "en"; if (st.set.fit === "full") st.set.fit = "border"; else if (st.set.fit !== "border") st.set.fit = "close"; };
 try { adopt(JSON.parse(localStorage.getItem(KEY))); } catch {}
 const L = () => STR[st.set.lang], isAr = () => st.set.lang === "ar";
 const num = n => isAr() ? String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]) : String(n); // numerals follow the language
@@ -49,17 +49,16 @@ let G, theme, cur = st.page, closed = true, dpr = 1;
 // the part of the printed page that is shown, in page units
 const SOFT = [357, 656], SNUG = [482, 662]; // border trimmed at the sides; page with its empty outer edge trimmed
 function crop(p) {
-  if (G.bare) { const w = BARE[0] + (G.two ? 12 : 0); return p < 3 ? [130, 170, 250, 308] : [textCentre(p) - w / 2, 58, w, BARE[1]]; }
+  if (G.bare) { const w = BARE[0] + (G.two ? 12 : 0); return p < 3 ? [126, 137.5, 258, 454] : [textCentre(p) - w / 2, 58, w, BARE[1]]; }
   if (G.close) return p < 3 ? [122, 120, 266, 489] : [textCentre(p) - SOFT[0] / 2, 34, ...SOFT];
-  if (G.snug) return p < 3 ? [14, 33, ...SNUG] : [p % 2 ? 10 : 18, 30, ...SNUG];
-  return [0, 0, PW, PH];
+  return p < 3 ? [14, 33, ...SNUG] : [p % 2 ? 10 : 18, 30, ...SNUG];
 }
 const BARE = [341, 600]; // the text block with its heading and page number, and no border
 function measure() {
   const W = innerWidth, H = innerHeight, wide = W / H, short = H < 560, s = st.set;
   const two = s.layout === "two" || (s.layout === "auto" && wide > 1.15 && !short && W > 800);
-  const tight = W < 700 || short, close = s.fit === "close" || (s.fit === "auto" && tight), bare = s.fit === "close", ratio = bare ? (BARE[0] + (two ? 12 : 0)) / BARE[1] : close ? SOFT[0] / SOFT[1] : s.fit === "auto" ? SNUG[0] / SNUG[1] : PW / PH;
-  G = { W, H, two, close, bare, snug: s.fit === "auto" && !close, tall: false, full: false, edge: 0 };
+  const tight = W < 700 || short, close = s.fit === "close" || tight, bare = s.fit === "close", ratio = bare ? (BARE[0] + (two ? 12 : 0)) / BARE[1] : close ? SOFT[0] / SOFT[1] : SNUG[0] / SNUG[1];
+  G = { W, H, two, close, bare, tall: false, full: false, edge: 0 };
   const css = getComputedStyle(document.documentElement);
   if (two) {
     const m = short ? 6 : Math.max(18, H * .035), e = G.edge = short ? 3 : 9;
@@ -103,14 +102,14 @@ async function sheet(p) { // a finished page image at the current size
   const g = c.getContext("2d"), T = theme, v = art(p);
   paperBase(g, c.width, c.height, dpr, T, p % 2 ? -1 : 1);
   const view = { s: v.s * dpr, x: v.x * dpr, y: v.y * dpr };
-  const inks = [T.ink, T.tint, T.paper]; G.bare ? paintBare(g, d, shared, view, inks, p) : paintSoft(g, d, shared, view, inks, p, T.orn, G.close);
+  const inks = [T.ink, T.tint, T.paper]; G.bare && p > 2 ? paintBare(g, d, shared, view, inks, p) : paintSoft(g, d, shared, view, inks, p, T.orn, G.close); // the two opening pages keep their decorated panel in every view
   // reader's own markers: a wash behind the pinned ayah, and a pin or ribbon on the border beside it
   const css = getComputedStyle(document.documentElement), pinC = css.getPropertyValue("--pin"), mk = css.getPropertyValue("--mark");
   g.setTransform(view.s, 0, 0, view.s, view.x, view.y);
   const bx = p < 3 ? 385 : p % 2 ? 404 : 464, spot = (s, a) => { const y = d.a.find(q => q[0] === s && q[1] === a); return y && Math.min(...y[2][0].filter((_, i) => i % 2)); };
   if (st.pin) { const y = d.a.find(q => q[0] === st.pin.s && q[1] === st.pin.a); if (y) { g.save(); g.globalAlpha = .13; g.fillStyle = pinC; g.beginPath(); trace(g, y[2]); g.fill(); g.restore(); } }
   if (G.bare || G.close) { // little or no border to hang them on: slim tabs at the edge of the text
-    const x = p < 3 ? (G.bare ? 375 : 382.6) : textCentre(p) + (G.bare ? TEXT_HALF + 1.2 : 171.6), w = G.bare ? p < 3 ? 4 : 3.4 : 4.6, tab = (y, h, k) => { g.fillStyle = k; g.beginPath(); g.roundRect(x, y, w, h, 1.5); g.fill(); };
+    const x = p < 3 ? (G.bare ? 379.6 : 382.6) : textCentre(p) + (G.bare ? TEXT_HALF + 1.2 : 171.6), w = G.bare ? p < 3 ? 4 : 3.4 : 4.6, tab = (y, h, k) => { g.fillStyle = k; g.beginPath(); g.roundRect(x, y, w, h, 1.5); g.fill(); };
     const at = st.pin && spot(st.pin.s, st.pin.a), both = st.pin && st.marks.some(m => m.s === st.pin.s && m.a === st.pin.a);
     for (const m of st.marks) { const y = spot(m.s, m.a); if (y != null) tab(y + 5, both && y === at ? 12 : 26, mk); }
     if (at != null) tab(at + (both ? 19 : 5), both ? 12 : 26, pinC);
@@ -209,10 +208,12 @@ const gl = (() => {
       x.bufferData(x.ARRAY_BUFFER, V, x.DYNAMIC_DRAW); x.drawElements(x.TRIANGLES, idx.length, x.UNSIGNED_SHORT, 0);
     },
   };
-  c.addEventListener("webglcontextlost", e => { e.preventDefault(); api.ok = false; c.style.visibility = "hidden"; turning = null; show(); });
+  c.addEventListener("webglcontextlost", e => { e.preventDefault(); api.ok = false; landed(); show(); });
   return api;
 })();
 
+let arrive = null; // finishes the current movement at once if the screen changes under it
+const landed = () => { const f = arrive; arrive = null; turning = null; $("#gl").style.visibility = "hidden"; book.style.visibility = ""; if (f) f(); };
 let turning = null; // {t, dir, draw, finish}
 async function prepare(dir, target) { // dir +1 onward, -1 back
   const to = norm(target), from = norm(cur), y0 = -scroller.scrollTop, now = await Promise.all(faces(from).map(sheet)), next = await Promise.all(faces(to).map(sheet));
@@ -241,7 +242,9 @@ function run(T, goal, ms, fn) {
   return new Promise(done => { const a = T.t, t0 = performance.now(); (function f(n) { if (turning !== T) return done(false); const k = clamp((n - t0) / ms, 0, 1); T.t = a + (goal - a) * fn(k); T.draw(T.t); k < 1 ? requestAnimationFrame(f) : done(true); })(t0); });
 }
 async function settle(T, go, ms, fn) {
+  arrive = go ? () => { cur = T.to; st.page = cur; save(); } : null;
   const ok = await run(T, go ? 1 : 0, ms, fn); if (!ok) return;
+  arrive = null;
   if (go) { cur = T.to; st.page = cur; save(); scroller.scrollTop = 0; await show(); }
   requestAnimationFrame(() => requestAnimationFrame(() => { if (turning === T) { $("#gl").style.visibility = "hidden"; turning = null; } }));
 }
@@ -251,9 +254,10 @@ async function goTo(p) { // travel to any page with a single turn
   if (closed) { cur = p; st.page = p; save(); return open(); }
   if (norm(p) === norm(cur)) { cur = p; st.page = p; save(); label(); return; }
   if (still()) { cur = p; st.page = p; save(); scroller.scrollTop = 0; return show(); }
-  const hold = turning = { t: 0 };
-  try { const T = await prepare(norm(p) > norm(cur) ? 1 : -1, p); if (turning !== hold) return; T.to = p; turning = T; T.draw(0); $("#gl").style.visibility = "visible"; await settle(T, true, st.set.turn === "slide" ? 420 : 820, ease); }
-  catch { turning = null; say(L().noPage, 4000); }
+  const hold = turning = { t: 0 }; arrive = () => { cur = p; st.page = p; save(); };
+  const slow = setTimeout(() => turning === hold && say(L().opening(num(p)), 4000), 500);
+  try { const T = await prepare(norm(p) > norm(cur) ? 1 : -1, p); clearTimeout(slow); if (turning !== hold) return; if ($("#say").textContent === L().opening(num(p))) $("#say").classList.remove("on"); T.to = p; turning = T; T.draw(0); $("#gl").style.visibility = "visible"; await settle(T, true, st.set.turn === "slide" ? 420 : 820, ease); }
+  catch { clearTimeout(slow); if (turning === hold) { turning = arrive = null; say(L().noPage, 4000); } }
 }
 function flip(dir) {
   if (closed) return dir > 0 === (side === "front") ? open() : 0;
@@ -281,10 +285,11 @@ async function board(opening) {
     const o = { stiff: true, grab: 0 }, tip = gl.leaf(0, 0, hx, 0, w, h, k, { ...o, measure: true }), sh = { tip, hinge: hx, lift: Math.sin(Math.PI * Math.min(1, k + .12)) * (k > .995 ? 0 : 1) };
     gl.flat(two ? cs[1] : cs[0], hx - w, y + y0 * e, w, h, sh); gl.leaf(cv, two ? cs[0] : endpaper(), hx, y, w, h, k, o);
   } };
+  arrive = () => { closed = !opening; };
   turning = T; T.draw(0); $("#gl").style.visibility = "visible"; book.style.visibility = "hidden";
   if (!await run(T, 1, opening ? 1250 : 1000, ease)) { book.style.visibility = ""; return; }
-  closed = !opening; scroller.scrollTop = 0; await show(); book.style.visibility = "";
-  requestAnimationFrame(() => requestAnimationFrame(() => { $("#gl").style.visibility = "hidden"; turning = null; }));
+  arrive = null; closed = !opening; scroller.scrollTop = 0; await show(); book.style.visibility = "";
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (turning === T) { $("#gl").style.visibility = "hidden"; turning = null; } }));
 }
 const open = () => { if (!turning && side === "back") cur = st.page = LAST; return board(true); };
 const shut = () => { if (turning) return; side = "front"; return board(false); }, shutBack = () => { if (turning) return; side = "back"; return board(false); };
@@ -357,8 +362,15 @@ document.querySelectorAll("#chips button").forEach(b => b.onclick = () => {
 $("#num").onsubmit = e => {
   e.preventDefault(); const raw = $("#numin").value.trim().replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15), n = +raw, max = KIND[asking][0]();
   if (!raw || !Number.isInteger(n) || n < 1 || n > max) { $("#num p").textContent = L().range(num(max)); $("#numin").select(); return; }
-  $("#numin").blur(); hide(); focusAyah = null; KIND[asking][1](n);
+  const k = asking; $("#numin").blur(); hide(); focusAyah = null; typing = true;
+  keyboardGone().then(() => { typing = false; KIND[k][1](n); });
 };
+let typing = false;
+async function keyboardGone() { // let the on-screen keyboard fold away first, so the page turns on a whole screen
+  const v = self.visualViewport, t0 = performance.now(), open = () => innerHeight < G.H - 2 || (v && v.height * v.scale < innerHeight * .85);
+  while (open() && performance.now() - t0 < 900) await new Promise(r => setTimeout(r, 40));
+  scrollTo(0, 0); if (innerWidth !== G.W || innerHeight !== G.H) { measure(); flush(); }
+}
 const toId = id => toAyah(...unId(id));
 async function toAyah(s, a) { const p = pageOf(idOf(s, a)); focusAyah = { s, a, p }; await goTo(p); if (a > 1 && !closed && cur === p) glow(s, a); }
 
@@ -418,7 +430,7 @@ const VIEW = {
     const seg = (k, title, opts, hint) => { const f = el("fieldset"), s = el("div", "seg"); f.append(el("legend", "", title), s); for (const [v, t] of opts) { const b = el("button", "", t); b.dataset.o = k + "." + v; b.setAttribute("aria-pressed", st.set[k] === v); b.onclick = () => set(k, v); s.append(b); } if (hint) f.append(el("p", "hint", hint)); m.append(f); };
     seg("turn", L().turn, [["paper", L().tPaper], ["slide", L().tSlide], ["none", L().tNone]], calm.matches ? L().calm : !gl.ok ? L().noGl : "");
     seg("layout", L().layout, [["auto", L().auto], ["one", L().one], ["two", L().two]], L().layoutHint);
-    seg("fit", L().fit, [["auto", L().auto], ["full", L().full], ["close", L().close]], L().fitHint);
+    seg("fit", L().fit, [["close", L().close], ["border", L().border]], L().fitHint);
   },
   about(m) { const d = el("div", "about"); d.innerHTML = L().aboutText; m.append(d); },
 };
@@ -446,7 +458,11 @@ function apply() {
   for (const k of ["paper", "ink", "tint", "desk", "desk2"]) r.style.setProperty("--" + k, theme[k]);
   $("meta[name=theme-color]").content = closed ? "#134636" : theme.paper; measure(); flush(); return show();
 }
-let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!$("#num").hidden && innerWidth === G.W) return; turning = null; $("#gl").style.visibility = "hidden"; closePops(); measure(); flush(); scroller.scrollTop = 0; show(); }, 160); });
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => {
+  const W = innerWidth, H = innerHeight; if (W === G.W && (H === G.H || !$("#num").hidden || typing)) return; // nothing new, or only the keyboard
+  if (W === G.W && G.tall && H < 560 && !closed && !turning) { G.H = H; return; }                               // a toolbar sliding away: keep the reader's place
+  landed(); closePops(); measure(); flush(); scroller.scrollTop = 0; show();
+}, 160); });
 try { await Promise.race([document.fonts.load("40px Hafs", "ٱلۡقُرۡءَانُ"), new Promise(r => setTimeout(r, 4000))]); } catch {}
 apply(); faces(cur).forEach(p => sheet(p).catch(() => {})); // ready under the cover
 scroller.focus({ preventScroll: true });
