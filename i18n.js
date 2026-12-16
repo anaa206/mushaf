@@ -10,14 +10,14 @@ en: {
   goPin: "Go to pin", pinHint: "Hold an ayah to place it", pinAt: (a, p) => `${a}, page ${p}`, marks: "Bookmarks", none: "None yet", settings: "Settings", about: "About and credits", shut: "Close the mushaf", emptyMarks: "Hold your finger on an ayah to bookmark it.", unmarkOne: a => `Remove bookmark ${a}`,
   offline: "Save for offline reading", offlineSub: "Keeps all 604 pages on this device, about 250 MB", saving: (n, m) => `Saving pages: ${n} of ${m}`, notSaved: n => `${n} pages weren’t saved. Try again when you’re online.`, saved: "All pages are saved on this device.",
   paper: "Paper", cream: "Cream", ivory: "Ivory", sand: "Sand", night: "Night", turn: "Page turning", tPaper: "Like paper", tSlide: "Slide", tNone: "Instant", calm: "Your device asks for reduced motion, so pages change instantly.", noGl: "This browser can’t animate pages, so they change instantly.",
-  layout: "Pages", auto: "Automatic", one: "One page", two: "Open book", layoutHint: "Automatic opens both pages when the screen is wide enough.", fit: "Page size", full: "Whole page", close: "Closer", fitHint: "Closer trims the outer margin, where the hizb and sajdah medallions sit, to make the script larger.",
+  layout: "Pages", auto: "Automatic", one: "One page", two: "Open book", layoutHint: "Automatic opens both pages when the screen is wide enough.", fit: "Page size", full: "Whole page", close: "Closer", fitHint: "Closer removes the border and margins, including the hizb and sajdah medallions, so the script is as large as it can be.",
   aboutText: `
 <p>The complete Mushaf al-Madinah an-Nabawiyyah, 604 pages, in the riwayah of Hafs from ‘Asim. It holds the Quranic text alone: no translation, tafsir or audio.</p>
 <h3>Mushaf pages</h3>
 <p>King Fahd Glorious Qur’an Printing Complex, Madinah (مجمع الملك فهد لطباعة المصحف الشريف). Script by the calligrapher ‘Uthman Taha. These are the Complex’s Digital Mushaf master files for Hafs, released as the 1441 AH edition from artwork its own files label 1439.</p>
 <p>The Complex offers this digital copy free of charge for use in websites and software. See its <a href="https://qurancomplex.gov.sa/mushaf-printing" target="_blank" rel="noopener">page and usage rights</a>.</p>
 <h3>How the pages are shown</h3>
-<p>The script, vowel marks, pause marks, line breaks, page breaks, borders and margin medallions are the Complex’s own outlines. Only the colours follow the paper you choose. The ornament inside the border of pages 1 and 2 and the paper are original to this app.</p>
+<p>The script, vowel marks, pause marks, line breaks, page breaks, borders and margin medallions are the Complex’s own outlines. The colours follow the paper you choose. The border is shown in a softer tint with a fine vine added, and on phones its sides run off the screen. The Closer page size hides the border and medallions and moves the heading and page number beside the text; the script itself doesn’t change. The vine, the ornament inside the border of pages 1 and 2 and the paper are original to this app.</p>
 <h3>Ayah index</h3>
 <p>Checked against the Complex’s developer text database, Uthmanic Hafs version 18 (<a href="https://github.com/thetruetruth/quran-data-kfgqpc" target="_blank" rel="noopener">open copy</a>). All 6,236 ayat matched on page and line.</p>
 <h3>Cover</h3>
@@ -38,14 +38,14 @@ ar: {
   goPin: "الانتقال إلى موضع التوقف", pinHint: "اضغط مطوّلًا على آية لتحديده", pinAt: (a, p) => `${a}، الصفحة ${p}`, marks: "العلامات المرجعية", none: "لا توجد علامات بعد", settings: "الإعدادات", about: "حول التطبيق والمصادر", shut: "إغلاق المصحف", emptyMarks: "اضغط مطوّلًا على آية لإضافة علامة مرجعية.", unmarkOne: a => `أزل العلامة المرجعية: ${a}`,
   offline: "الحفظ للقراءة دون اتصال", offlineSub: "يحفظ الصفحات كلها على هذا الجهاز، نحو ٢٥٠ ميغابايت", saving: (n, m) => `جارٍ حفظ الصفحات: ${n} من ${m}`, notSaved: n => `عدد الصفحات التي لم تُحفظ: ${n}. حاول مرة أخرى عند توفر الاتصال.`, saved: "حُفظت الصفحات كلها على هذا الجهاز.",
   paper: "لون الورق", cream: "كريمي", ivory: "عاجي", sand: "رملي", night: "ليلي", turn: "تقليب الصفحات", tPaper: "كالورق", tSlide: "انزلاق", tNone: "فوري", calm: "جهازك مضبوط على تقليل الحركة، لذلك تتبدّل الصفحات فورًا.", noGl: "هذا المتصفح لا يدعم حركة الصفحات، لذلك تتبدّل فورًا.",
-  layout: "عرض الصفحات", auto: "تلقائي", one: "صفحة واحدة", two: "كتاب مفتوح", layoutHint: "في الوضع التلقائي تظهر صفحتان متقابلتان إذا اتسعت الشاشة.", fit: "حجم الصفحة", full: "الصفحة كاملة", close: "أقرب", fitHint: "خيار «أقرب» يكبّر الخط بإخفاء الهامش الخارجي الذي فيه علامات الأحزاب والسجدات.",
+  layout: "عرض الصفحات", auto: "تلقائي", one: "صفحة واحدة", two: "كتاب مفتوح", layoutHint: "في الوضع التلقائي تظهر صفحتان متقابلتان إذا اتسعت الشاشة.", fit: "حجم الصفحة", full: "الصفحة كاملة", close: "أقرب", fitHint: "خيار «أقرب» يزيل الإطار والهوامش، ومعها علامات الأحزاب والسجدات، ليظهر الخط بأكبر حجم ممكن.",
   aboutText: `
 <p>مصحف المدينة النبوية كاملًا في ٦٠٤ صفحات، برواية حفص عن عاصم. فيه النص القرآني وحده، بلا ترجمة ولا تفسير ولا صوت.</p>
 <h3>صفحات المصحف</h3>
 <p>مجمع الملك فهد لطباعة المصحف الشريف بالمدينة المنورة، بخط الخطاط عثمان طه. وهذه هي الملفات المصدرية للمصحف الرقمي برواية حفص، وقد نشرها المجمع بوصفها إصدار ١٤٤١هـ، أما أسماء الملفات نفسها فتحمل الرقم ١٤٣٩.</p>
 <p>يتيح المجمع هذه النسخة الرقمية مجانًا للاستخدام في المواقع والبرامج. انظر <a href="https://qurancomplex.gov.sa/mushaf-printing" target="_blank" rel="noopener">صفحة المصحف وحقوق الاستخدام</a>.</p>
 <h3>طريقة عرض الصفحات</h3>
-<p>رسم الكلمات والحركات وعلامات الوقف ومواضع الأسطر والصفحات والإطارات وعلامات الهامش كلها من عمل المجمع كما هي. والألوان وحدها تتبع لون الورق الذي تختاره. أما الزخرفة داخل إطار الصفحتين الأولى والثانية، والورق، فمن تصميم هذا التطبيق.</p>
+<p>رسم الكلمات والحركات وعلامات الوقف ومواضع الأسطر والصفحات والإطارات وعلامات الهامش كلها من عمل المجمع كما هي. وتتبع الألوان لون الورق الذي تختاره. ويظهر الإطار بلون أخف مع زخرفة نباتية رقيقة أضيفت إليه، ويمتد جانباه خارج الشاشة على الهواتف. وعند اختيار حجم «أقرب» يُخفى الإطار وعلامات الهامش، ويُقرَّب عنوان الصفحة ورقمها من النص، ولا يتغير رسم النص نفسه. أما الزخرفة النباتية على الإطار، والزخرفة داخل إطار الصفحتين الأولى والثانية، والورق، فمن تصميم هذا التطبيق.</p>
 <h3>فهرس الآيات</h3>
 <p>رُوجع على قاعدة بيانات المجمع للمطورين، الخط العثماني برواية حفص، الإصدار ١٨ (<a href="https://github.com/thetruetruth/quran-data-kfgqpc" target="_blank" rel="noopener">نسخة مفتوحة</a>). وتطابقت الآيات كلها، وعددها ٦٢٣٦، في الصفحة والسطر.</p>
 <h3>الغلاف</h3>

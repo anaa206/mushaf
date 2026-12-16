@@ -46,15 +46,20 @@ const ayahName = (s, a) => isAr() ? `${S[s - 1].ar}، الآية ${num(a)}` : `$
 
 // ---- geometry --------------------------------------------------------------
 let G, theme, cur = st.page, closed = true, dpr = 1;
-function crop(p, close) {
-  if (!close) return [0, 0, PW, PH];
-  return p < 3 ? (G.full ? [98, 130, 314, 468] : [56, 27, 398, 676]) : p % 2 ? [26, 27, 398, 676] : [86.2, 27, 398, 676];
+// the part of the printed page that is shown, in page units
+const SOFT = [357, 656], SNUG = [482, 662]; // border trimmed at the sides; page with its empty outer edge trimmed
+function crop(p) {
+  if (G.bare) { const w = BARE[0] + (G.two ? 12 : 0); return p < 3 ? [130, 170, 250, 308] : [textCentre(p) - w / 2, 58, w, BARE[1]]; }
+  if (G.close) return p < 3 ? [122, 120, 266, 489] : [textCentre(p) - SOFT[0] / 2, 34, ...SOFT];
+  if (G.snug) return p < 3 ? [14, 33, ...SNUG] : [p % 2 ? 10 : 18, 30, ...SNUG];
+  return [0, 0, PW, PH];
 }
+const BARE = [341, 600]; // the text block with its heading and page number, and no border
 function measure() {
   const W = innerWidth, H = innerHeight, wide = W / H, short = H < 560, s = st.set;
   const two = s.layout === "two" || (s.layout === "auto" && wide > 1.15 && !short && W > 800);
-  const tight = W < 700 || short, close = s.fit === "close" || (s.fit === "auto" && tight), ratio = close ? 398 / 676 : PW / PH;
-  G = { W, H, two, close, tall: false, full: false, edge: 0 };
+  const tight = W < 700 || short, close = s.fit === "close" || (s.fit === "auto" && tight), bare = s.fit === "close", ratio = bare ? (BARE[0] + (two ? 12 : 0)) / BARE[1] : close ? SOFT[0] / SOFT[1] : s.fit === "auto" ? SNUG[0] / SNUG[1] : PW / PH;
+  G = { W, H, two, close, bare, snug: s.fit === "auto" && !close, tall: false, full: false, edge: 0 };
   const css = getComputedStyle(document.documentElement);
   if (two) {
     const m = short ? 6 : Math.max(18, H * .035), e = G.edge = short ? 3 : 9;
@@ -70,7 +75,7 @@ function measure() {
 }
 // where the official artwork sits inside a page box, in css pixels
 function art(p) {
-  const [cx, cy, cw, ch] = crop(p, G.close), top = G.full ? safe("top") : 0, bot = G.full ? safe("bottom") : 0;
+  const [cx, cy, cw, ch] = crop(p), top = G.full ? safe("top") : 0, bot = G.full ? safe("bottom") : 0;
   const s = Math.min(G.w / cw, (G.h - top - bot) / ch);
   return { s, x: (G.w - cw * s) / 2 - cx * s, y: top + (G.h - top - bot - ch * s) / 2 - cy * s };
 }
@@ -98,14 +103,19 @@ async function sheet(p) { // a finished page image at the current size
   const g = c.getContext("2d"), T = theme, v = art(p);
   paperBase(g, c.width, c.height, dpr, T, p % 2 ? -1 : 1);
   const view = { s: v.s * dpr, x: v.x * dpr, y: v.y * dpr };
-  paintArtwork(g, d, shared, view, [T.ink, T.tint, T.paper], p, T.orn);
+  const inks = [T.ink, T.tint, T.paper]; G.bare ? paintBare(g, d, shared, view, inks, p) : paintSoft(g, d, shared, view, inks, p, T.orn, G.close);
   // reader's own markers: a wash behind the pinned ayah, and a pin or ribbon on the border beside it
   const css = getComputedStyle(document.documentElement), pinC = css.getPropertyValue("--pin"), mk = css.getPropertyValue("--mark");
   g.setTransform(view.s, 0, 0, view.s, view.x, view.y);
   const bx = p < 3 ? 385 : p % 2 ? 404 : 464, spot = (s, a) => { const y = d.a.find(q => q[0] === s && q[1] === a); return y && Math.min(...y[2][0].filter((_, i) => i % 2)); };
   if (st.pin) { const y = d.a.find(q => q[0] === st.pin.s && q[1] === st.pin.a); if (y) { g.save(); g.globalAlpha = .13; g.fillStyle = pinC; g.beginPath(); trace(g, y[2]); g.fill(); g.restore(); } }
-  for (const m of st.marks) { const y = spot(m.s, m.a); if (y != null) ribbon(g, bx, y + 5, 9, 25, mk); }
-  if (st.pin) { const y = spot(st.pin.s, st.pin.a); if (y != null) pinShape(g, bx - (st.marks.some(m => m.s === st.pin.s && m.a === st.pin.a) ? 11 : 0), y + 14, 6.2, pinC, theme.paper); }
+  if (G.bare || G.close) { // little or no border to hang them on: slim tabs at the edge of the text
+    const x = p < 3 ? (G.bare ? 375 : 382.6) : textCentre(p) + (G.bare ? TEXT_HALF + 1.2 : 171.6), w = G.bare ? p < 3 ? 4 : 3.4 : 4.6, tab = (y, h, k) => { g.fillStyle = k; g.beginPath(); g.roundRect(x, y, w, h, 1.5); g.fill(); };
+    const at = st.pin && spot(st.pin.s, st.pin.a), both = st.pin && st.marks.some(m => m.s === st.pin.s && m.a === st.pin.a);
+    for (const m of st.marks) { const y = spot(m.s, m.a); if (y != null) tab(y + 5, both && y === at ? 12 : 26, mk); }
+    if (at != null) tab(at + (both ? 19 : 5), both ? 12 : 26, pinC);
+  } else { for (const m of st.marks) { const y = spot(m.s, m.a); if (y != null) ribbon(g, bx, y + 5, 9, 25, mk); }
+  if (st.pin) { const y = spot(st.pin.s, st.pin.a); if (y != null) pinShape(g, bx - (st.marks.some(m => m.s === st.pin.s && m.a === st.pin.a) ? 11 : 0), y + 14, 6.2, pinC, theme.paper); } }
   c.page = p; sheets.set(p, c);
   while (sheets.size > (G.two ? 8 : 5)) { const k = sheets.keys().next().value; gl.drop(sheets.get(k)); sheets.delete(k); }
   return c;

@@ -240,3 +240,83 @@ async function backCover(w, h, dpr, full) {
   const gr = g.createLinearGradient(0, 0, w * .035, 0); [[0, .42], [.35, .1], [.6, .26], [1, 0]].forEach(([p, o]) => gr.addColorStop(p, `rgba(0,18,8,${o})`)); g.fillStyle = gr; g.fillRect(0, 0, w * .035, h);
   return c;
 }
+
+// ---- the page without its border ("Closer") ---------------------------------
+// The script stays exactly where and as it is. The border and margin medallions are left out,
+// and the heading and page number, which sit outside the border, are brought in beside the text.
+function extent(d, m) { // bounds of a relative outline, in page units
+  const T = d.match(/[a-z]|-?\d+/gi); let i = 0, x = 0, y = 0, sx = 0, sy = 0, c = "", a = 1e9, b = 1e9, A = -1e9, B = -1e9;
+  while (i < T.length) {
+    if (/[a-z]/i.test(T[i])) c = T[i++];
+    if (c === "z") { x = sx; y = sy; continue; }
+    if (c === "h") x += +T[i++]; else if (c === "v") y += +T[i++]; else { const n = c === "c" ? 6 : 2; x += +T[i + n - 2]; y += +T[i + n - 1]; i += n; if (c === "m") { sx = x; sy = y; c = "l"; } }
+    if (x < a) a = x; if (x > A) A = x; if (y < b) b = y; if (y > B) B = y;
+  }
+  const X = [a * m[0] + m[4], A * m[0] + m[4]], Y = [b * m[3] + m[5], B * m[3] + m[5]];
+  return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)];
+}
+const textCentre = p => p < 3 ? 255 : p % 2 ? 224.5 : 286.5, TEXT_HALF = 165.5;
+const bareParts = new WeakMap();
+function sortParts(data, shared, page) {
+  if (bareParts.has(data)) return bareParts.get(data);
+  const c = textCentre(page), body = [], head = [], foot = [], side = []; let border = null;
+  for (const it of data.i) {
+    const d = typeof it[3] === "number" ? shared[it[3]] : it[3];
+    if (d.length > 80000) { body.push(it); continue; } // the script itself
+    const b = extent(d, it[2]), mid = (b[0] + b[2]) / 2;
+    if (it[0] === 1 && b[2] - b[0] > (page < 3 ? 200 : 360)) { border = it; continue; }
+    if (page < 3) { if (it[0] !== 2) body.push(it); continue; }
+    if (it[0] === 0 && b[3] < 75) head.push([it, b]); else if (it[0] === 0 && b[1] > 650) foot.push([it, b]);
+    else if (Math.abs(mid - c) < TEXT_HALF + 4) body.push(it);
+    else side.push(it); // a margin medallion or its label
+  }
+  const R = { body, head, foot, side, border }; bareParts.set(data, R); return R;
+}
+function paintBare(g, data, shared, view, col, page) {
+  const P = sortParts(data, shared, page), c = textCentre(page);
+  const put = ([k, eo, m, d], s = 1, x = 0, y = 0) => { g.setTransform(view.s, 0, 0, view.s, view.x, view.y); g.transform(s, 0, 0, s, x, y); g.transform(...m); g.fillStyle = col[k]; g.fill(outline(d, shared), eo ? "evenodd" : "nonzero"); };
+  P.body.forEach(it => put(it));
+  if (P.head.length) { const l = Math.min(...P.head.map(h => h[1][0])), r = Math.max(...P.head.map(h => h[1][2])), b = Math.max(...P.head.map(h => h[1][3])), s = Math.min(1, TEXT_HALF * 2 / (r - l)); P.head.forEach(h => put(h[0], s, c - (l + r) / 2 * s, 86 - b * s)); }
+  if (P.foot.length) { const t = Math.min(...P.foot.map(h => h[1][1])); P.foot.forEach(h => put(h[0], 1, 0, 644 - t)); }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// ---- the page with the Complex's border, softened ---------------------------
+// Its outline is unchanged; the solid colour becomes a pale wash with a fine edge, and a vine runs along it.
+function vine(g, x0, y0, x1, y1, B, lw) {
+  const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(len / (B * 2.1) / 2) * 2), st = len / n;
+  g.save(); g.translate(x0, y0); g.rotate(Math.atan2(y1 - y0, x1 - x0)); g.lineWidth = lw; g.beginPath();
+  for (let i = 0; i <= n * 14; i++) { const x = i * st / 14, y = Math.sin(x / st * Math.PI) * B * .27; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  for (let i = 0; i < n; i++) {
+    const m = (i + .5) * st, s = i % 2 ? -1 : 1; bloom(g, m, -s * B * .14, B * .21, 6);
+    leaf(g, i * st + st * .1, 0, s * .9, B * .42, -B * .12 * s); leaf(g, i * st + st * .02, 0, Math.PI + s * .9, B * .36, B * .1 * s);
+    leaf(g, m + B * .16, s * B * .27, -.3 * s, B * .34, B * .09 * s); leaf(g, m - B * .16, s * B * .27, Math.PI + .3 * s, B * .34, -B * .09 * s);
+  }
+  g.restore();
+}
+// tight: the sides run off the screen to leave room for the script
+function paintSoft(g, data, shared, view, col, page, orn, tight) {
+  const P = sortParts(data, shared, page), c = textCentre(page), base = () => g.setTransform(view.s, 0, 0, view.s, view.x, view.y);
+  const put = ([k, eo, m, d], alpha = 1, q = 1, x = 0, y = 0) => { base(); g.transform(q, 0, 0, q, x, y); g.transform(...m); g.globalAlpha = alpha; g.fillStyle = col[k]; g.fill(outline(d, shared), eo ? "evenodd" : "nonzero"); g.globalAlpha = 1; };
+  if (P.border) {
+    put(P.border, .42); const m = P.border[2]; g.strokeStyle = orn; g.globalAlpha = .8; g.lineWidth = .55 / Math.abs(m[0]); g.stroke(outline(P.border[3], shared));
+    base(); g.fillStyle = g.strokeStyle = orn;
+    if (page < 3) { g.globalAlpha = 1; openingOrnament(g, orn); }
+    else {
+      g.globalAlpha = .62; const l = c - 183, r = c + 183, t = 78, b = 651, B = 15;
+      if (tight) for (const y of [t, b]) vine(g, c - 178, y, c + 178, y, B, .55);
+      else {
+        vine(g, l + 8, t, r - 8, t, B, .55); vine(g, r - 8, b, l + 8, b, B, .55); vine(g, r, t + 8, r, b - 8, B, .55); vine(g, l, b - 8, l, t + 8, B, .55);
+        for (const x of [l, r]) for (const y of [t, b]) bloom(g, x, y, 6, 8);
+      }
+      g.lineWidth = .3; g.strokeRect(c - 168.4, 92.8, 336.8, 543.8);
+    }
+    g.globalAlpha = 1;
+  }
+  if (!tight) P.side.forEach(it => put(it, it[0] === 1 ? .6 : 1));
+  if (page < 3) for (const it of data.i) if (it[0] === 2) put(it); // the plates behind the text
+  P.body.forEach(it => put(it, it[0] === 1 && typeof it[3] === "number" ? .8 : 1));
+  const H = P.head, l = Math.min(...H.map(h => h[1][0])), r = Math.max(...H.map(h => h[1][2])), b = Math.max(...H.map(h => h[1][3])), q = tight && H.length ? Math.min(1, TEXT_HALF * 2 / (r - l)) : 1;
+  H.forEach(h => tight ? put(h[0], 1, q, c - (l + r) / 2 * q, b - b * q) : put(h[0])); P.foot.forEach(h => put(h[0]));
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
