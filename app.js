@@ -8,17 +8,27 @@ const book = $("#book"), scroller = $("#scroll"), bar = $("#bar"), menu = $("#me
 
 // ---- saved state -----------------------------------------------------------
 const KEY = "mushaf.v1";
-let st = { page: 1, pin: null, marks: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "cream", turn: "paper", layout: "auto", fit: "close" }, u: 0 };
-const adopt = o => { if (o && typeof o === "object") st = { ...st, ...o, page: clamp(o.page | 0 || 1, 1, LAST), marks: Array.isArray(o.marks) ? o.marks : [], set: { ...st.set, ...(o.set || {}) } }; if (!THEMES[st.set.paper]) st.set.paper = "cream"; if (!STR[st.set.lang]) st.set.lang = "en"; if (st.set.fit === "full") st.set.fit = "border"; else if (st.set.fit !== "border") st.set.fit = "close"; };
+// pins: the movable bookmarks, one per reading session. marks: saved ayat. lights: highlighted ayat.
+let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "cream", turn: "paper", layout: "auto", fit: "close" }, u: 0 };
+const SHADES = [["#2f6b5e", "#7fb3a2"], ["#9a3b2c", "#d98a70"], ["#35608c", "#86aed6"], ["#7a4a86", "#bb98c9"], ["#66701d", "#aab866"], ["#a8446b", "#dd8fae"], ["#55504a", "#b9b0a0"]];
+const shade = c => (SHADES[c] || SHADES[0])[THEMES[st.set.paper].dark ? 1 : 0];
+const LIGHTS = [["255,205,40,.34", "255,214,90,.26"], ["120,195,90,.3", "140,215,120,.24"], ["90,170,225,.29", "110,185,240,.26"], ["240,130,160,.3", "245,145,175,.27"], ["165,130,220,.28", "185,155,240,.28"]]; // on light paper, on dark paper
+const light = (c, swatch) => { const v = LIGHTS[c][THEMES[st.set.paper].dark ? 1 : 0].split(","); if (swatch) v[3] = v[3] * 2.2; return `rgba(${v})`; };
+function carryPin(o) { // the single pin of earlier versions becomes the first bookmark
+  st.pins = Array.isArray(st.pins) ? st.pins.filter(k => k && k.s && k.a) : [];
+  if (o && o.pin && !Array.isArray(o.pins)) st.pins = [{ id: 1, n: STR[o.set?.lang === "ar" ? "ar" : "en"].names[0], c: 0, s: o.pin.s, a: o.pin.a, p: o.pin.p }];
+  delete st.pin;
+}
+const adopt = o => { if (o && typeof o === "object") st = { ...st, ...o, page: clamp(o.page | 0 || 1, 1, LAST), marks: Array.isArray(o.marks) ? o.marks : [], lights: Array.isArray(o.lights) ? o.lights.filter(k => k && k.s && k.a && LIGHTS[k.c]) : [], set: { ...st.set, ...(o.set || {}) } }; carryPin(o); if (!THEMES[st.set.paper]) st.set.paper = "cream"; if (!STR[st.set.lang]) st.set.lang = "en"; if (st.set.fit === "full") st.set.fit = "border"; else if (st.set.fit !== "border") st.set.fit = "close"; };
 try { adopt(JSON.parse(localStorage.getItem(KEY))); } catch {}
 const L = () => STR[st.set.lang], isAr = () => st.set.lang === "ar";
 const num = n => isAr() ? String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]) : String(n); // numerals follow the language
 const sName = s => isAr() ? s.ar : s.en;
 function speak() { // dress the fixed parts of the screen in the chosen language
   document.documentElement.lang = st.set.lang; document.title = L().app;
-  for (const id of ["chips", "list", "num", "ayah", "menu", "say"]) $("#" + id).dir = L().dir;
+  for (const id of ["list", "pins", "ayah", "menu", "say"]) $("#" + id).dir = L().dir;
   scroller.setAttribute("aria-label", L().app); bar.setAttribute("aria-label", L().nav); menu.setAttribute("aria-label", L().menu); $("#more").setAttribute("aria-label", L().menu); $("#ayah").setAttribute("aria-label", L().ayahOpts);
-  $("#num .go").textContent = L().go; $("#list").textContent = ""; document.querySelectorAll("#chips button").forEach(b => b.firstChild.data = L()[b.dataset.k] + " ");
+  $("#marks").setAttribute("aria-label", L().pinHead); $("#pins").setAttribute("aria-label", L().pinHead); $("#scrub input").setAttribute("aria-label", L().scrub); $("#scrub output").dir = L().dir; $("#list").textContent = "";
 }
 let cloud = null, saveT;
 function save() {
@@ -39,7 +49,7 @@ const lastId = p => p < LAST ? meta.p[p] - 1 : 6236;
 const quarter = p => { const e = lastId(p); let i = 0; while (i < 240 && meta.q[i] <= e) i++; return i - 1; };
 // the part that begins on a page is named over the part that ends there
 const partOf = (p, size) => { const q = quarter(p), n = Math.floor(q / size); return n + 1; };
-const hizbAt = p => partOf(p, 4), juzAt = p => partOf(p, 8);
+const juzAt = p => partOf(p, 8);
 const surahAt = p => S[unId(meta.p[p - 1])[0] - 1];
 const surahShown = p => { const f = S.find(s => s.page === p && s.id + 1 === meta.p[p - 1]); return f || surahAt(p); };
 const ayahName = (s, a) => isAr() ? `${S[s - 1].ar}، الآية ${num(a)}` : `${S[s - 1].en} ${s}:${a}`;
@@ -49,11 +59,11 @@ let G, theme, cur = st.page, closed = true, dpr = 1;
 // the part of the printed page that is shown, in page units
 const SOFT = [357, 656], SNUG = [482, 662]; // border trimmed at the sides; page with its empty outer edge trimmed
 function crop(p) {
-  if (G.bare) { const w = BARE[0] + (G.two ? 12 : 0); return p < 3 ? [126, 137.5, 258, 454] : [textCentre(p) - w / 2, 58, w, BARE[1]]; }
-  if (G.close) return p < 3 ? [122, 120, 266, 489] : [textCentre(p) - SOFT[0] / 2, 34, ...SOFT];
-  return p < 3 ? [14, 33, ...SNUG] : [p % 2 ? 10 : 18, 30, ...SNUG];
+  if (G.bare) { const w = BARE[0] + (G.two ? 12 : 0); return p < 3 ? [131, 144, 248, 390] : [textCentre(p) - w / 2, 58, w, BARE[1]]; }
+  if (G.close) return p < 3 ? [131, 115, 248, 450] : [textCentre(p) - SOFT[0] / 2, 34, ...SOFT];
+  return p < 3 ? [85, 106, 340, 467] : [p % 2 ? 10 : 18, 30, ...SNUG];
 }
-const BARE = [341, 600]; // the text block with its heading and page number, and no border
+const BARE = [345, 600]; // the text block with its heading and page number, and no border
 function measure() {
   const W = innerWidth, H = innerHeight, wide = W / H, short = H < 560, s = st.set;
   const two = s.layout === "two" || (s.layout === "auto" && wide > 1.15 && !short && W > 800);
@@ -92,32 +102,43 @@ function load(p) { // pages travel in bundles of four
   }
   return raw.get(b).then(a => a[at]);
 }
-const ribbon = (g, x, y, w, h, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(x - w / 2, y); g.lineTo(x + w / 2, y); g.lineTo(x + w / 2, y + h); g.lineTo(x, y + h - w * .45); g.lineTo(x - w / 2, y + h); g.fill(); };
-const pinShape = (g, x, y, r, color, hole) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, Math.PI * .85, Math.PI * .15); g.quadraticCurveTo(x + r * .55, y + r * 1.1, x, y + r * 2.1); g.quadraticCurveTo(x - r * .55, y + r * 1.1, x - r * Math.cos(Math.PI * .15), y + r * Math.sin(Math.PI * .15)); g.fill(); g.fillStyle = hole; g.beginPath(); g.arc(x, y, r * .38, 0, TAU); g.fill(); };
+const starShape = (g, x, y, r, color) => { g.fillStyle = color; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); };
 async function sheet(p) { // a finished page image at the current size
   if (sheets.has(p)) { const v = sheets.get(p); sheets.delete(p); sheets.set(p, v); return v; }
   const g0 = G, d = await load(p); if (g0 !== G) return sheet(p);
   if (sheets.has(p)) return sheets.get(p);
   const c = el("canvas"); c.width = Math.round(G.w * dpr); c.height = Math.round(G.h * dpr);
   const g = c.getContext("2d"), T = theme, v = art(p);
-  paperBase(g, c.width, c.height, dpr, T, p % 2 ? -1 : 1);
+  paperBase(g, c.width, c.height, dpr, T, p % 2 ? -1 : 1, G.two && p % 2 === 1);
   const view = { s: v.s * dpr, x: v.x * dpr, y: v.y * dpr };
-  const inks = [T.ink, T.tint, T.paper]; G.bare && p > 2 ? paintBare(g, d, shared, view, inks, p) : paintSoft(g, d, shared, view, inks, p, T.orn, G.close); // the two opening pages keep their decorated panel in every view
-  // reader's own markers: a wash behind the pinned ayah, and a pin or ribbon on the border beside it
-  const css = getComputedStyle(document.documentElement), pinC = css.getPropertyValue("--pin"), mk = css.getPropertyValue("--mark");
-  g.setTransform(view.s, 0, 0, view.s, view.x, view.y);
-  const bx = p < 3 ? 385 : p % 2 ? 404 : 464, spot = (s, a) => { const y = d.a.find(q => q[0] === s && q[1] === a); return y && Math.min(...y[2][0].filter((_, i) => i % 2)); };
-  if (st.pin) { const y = d.a.find(q => q[0] === st.pin.s && q[1] === st.pin.a); if (y) { g.save(); g.globalAlpha = .13; g.fillStyle = pinC; g.beginPath(); trace(g, y[2]); g.fill(); g.restore(); } }
-  if (G.bare || G.close) { // little or no border to hang them on: slim tabs at the edge of the text
-    const x = p < 3 ? (G.bare ? 379.6 : 382.6) : textCentre(p) + (G.bare ? TEXT_HALF + 1.2 : 171.6), w = G.bare ? p < 3 ? 4 : 3.4 : 4.6, tab = (y, h, k) => { g.fillStyle = k; g.beginPath(); g.roundRect(x, y, w, h, 1.5); g.fill(); };
-    const at = st.pin && spot(st.pin.s, st.pin.a), both = st.pin && st.marks.some(m => m.s === st.pin.s && m.a === st.pin.a);
-    for (const m of st.marks) { const y = spot(m.s, m.a); if (y != null) tab(y + 5, both && y === at ? 12 : 26, mk); }
-    if (at != null) tab(at + (both ? 19 : 5), both ? 12 : 26, pinC);
-  } else { for (const m of st.marks) { const y = spot(m.s, m.a); if (y != null) ribbon(g, bx, y + 5, 9, 25, mk); }
-  if (st.pin) { const y = spot(st.pin.s, st.pin.a); if (y != null) pinShape(g, bx - (st.marks.some(m => m.s === st.pin.s && m.a === st.pin.a) ? 11 : 0), y + 14, 6.2, pinC, theme.paper); } }
+  if (st.lights.length) { // highlights go under the script, one wash per colour
+    g.setTransform(view.s, 0, 0, view.s, view.x, view.y); const on = new Map(st.lights.map(k => [idOf(k.s, k.a), k.c]));
+    LIGHTS.forEach((_, c) => { const set = d.a.filter(q => on.get(idOf(q[0], q[1])) === c); if (!set.length) return; g.beginPath(); set.forEach(q => trace(g, q[2])); g.fillStyle = light(c); g.fill(); });
+  }
+  if (st.pins.length) { // bookmarks: a soft line in the bookmark's colour beneath each line of its ayah, also under the script
+    g.setTransform(view.s, 0, 0, view.s, view.x, view.y); g.save(); g.lineCap = "round"; g.lineWidth = 1.5; g.globalAlpha = T.dark ? .6 : .5; const seen = new Map(), mid = textCentre(p);
+    for (const k of st.pins) {
+      const q = d.a.find(q => q[0] === k.s && q[1] === k.a); if (!q) continue; const n = seen.get(q) || 0; seen.set(q, n + 1); g.strokeStyle = shade(k.c); g.beginPath();
+      for (const [x0, x1, y0] of linesOf(q[2], p)) { const y = Math.min(y0 - .6, 633.6) - n * 2.6; g.moveTo(Math.max(x0 + 2.5, mid - TEXT_HALF), y); g.lineTo(Math.min(x1 - 2.5, mid + TEXT_HALF), y); } g.stroke();
+    }
+    g.restore();
+  }
+  const inks = [T.ink, T.tint, T.paper]; G.bare || p < 3 ? paintBare(g, d, shared, view, inks, p, T.art) : paintSoft(g, d, shared, view, inks, p, T.art, G.close); // the two opening pages have no border
+  g.setTransform(view.s, 0, 0, view.s, view.x, view.y); // a star in the margin beside each saved ayah
+  const slim = G.bare || G.close, r = slim ? 3.4 : 6.4, gold = getComputedStyle(document.documentElement).getPropertyValue("--star"), x = !slim ? (p < 3 ? 385 : p % 2 ? 404 : 464) : p < 3 ? 372 : textCentre(p) + (G.bare ? TEXT_HALF + 3.4 : 173.6);
+  for (const y of new Set(st.marks.map(k => d.a.find(q => q[0] === k.s && q[1] === k.a)).filter(Boolean).map(q => Math.min(...q[2][0].filter((_, i) => i % 2))))) starShape(g, x, y + 3 + r, r, gold);
   c.page = p; sheets.set(p, c);
   while (sheets.size > (G.two ? 8 : 5)) { const k = sheets.keys().next().value; gl.drop(sheets.get(k)); sheets.delete(k); }
   return c;
+}
+function linesOf(polys, p) { // the printed lines an ayah runs through, as left, right and bottom
+  return polys.flatMap(q => {
+    const ys = q.filter((_, i) => i % 2), t = Math.min(...ys), h = Math.max(...ys) - t, n = Math.max(1, Math.round(h / (p < 3 ? 28 : 36.6)));
+    return Array.from({ length: n }, (_, i) => {
+      const m = t + h * (i + .5) / n, xs = []; for (let a = 0, b = q.length - 2; a < q.length; b = a, a += 2) if ((q[a + 1] > m) !== (q[b + 1] > m)) xs.push(q[a] + (q[b] - q[a]) * (m - q[a + 1]) / (q[b + 1] - q[a + 1]));
+      return [Math.min(...xs), Math.max(...xs), t + h * (i + 1) / n];
+    });
+  });
 }
 const trace = (g, polys) => polys.forEach(q => { for (let i = 0; i < q.length; i += 2) i ? g.lineTo(q[i], q[i + 1]) : g.moveTo(q[i], q[i + 1]); g.closePath(); });
 const flush = () => { sheets.forEach(c => gl.drop(c)); sheets.clear(); cover = {}; };
@@ -299,10 +320,10 @@ let down = null;
 scroller.addEventListener("pointerdown", e => {
   if (e.button || (down && !e.isPrimary)) return; clearSel();
   down = { x: e.clientX, y: e.clientY, t: performance.now(), px: e.clientX, id: e.pointerId, hadPop: closePops() };
-  if (!closed) down.timer = setTimeout(() => { if (down && !down.drag && !turning) { const d = down; d.held = true; hold(d.x, d.y); } }, 460);
+  if (!closed) down.timer = setTimeout(() => { if (down && !down.drag && !turning) { const d = down; d.held = true; hold(d); } }, 460);
 });
 addEventListener("pointermove", e => {
-  const d = down; if (!d || e.pointerId !== d.id || d.held) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  const d = down; if (!d || e.pointerId !== d.id) return; if (d.held) return stretch(d, e.clientX, e.clientY); const dx = e.clientX - d.x, dy = e.clientY - d.y;
   if (!d.drag) {
     if (Math.hypot(dx, dy) > 9) { clearTimeout(d.timer); d.moved = true; }
     if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15 && !d.dead) {
@@ -317,12 +338,13 @@ function move(d) { const q = clamp((d.px - d.x) * d.drag, 0, 1e4); d.T.t = st.se
 function release(d) { const go = d.v * d.drag > .25 || (d.T.t > .36 && d.v * d.drag > -.2), left = go ? 1 - d.T.t : d.T.t; settle(d.T, go, 200 + 480 * left, easeOut); }
 function up(e) {
   const d = down; if (!d || e.pointerId !== d.id) return; down = null; clearTimeout(d.timer);
-  if (d.held) return;
+  if (d.held) { if (d.wide) ayahCard(d.from, d.to, e.clientX || d.px, e.clientY || d.y); return; }
   if (d.drag) { d.end = true; if (d.T) release(d); else if (d.plain && !turning && e.type === "pointerup" && Math.abs(d.px - d.x) > 40) flip(d.drag); return; }
   if (e.type === "pointercancel" || d.moved || turning) return;
   if (closed) return open(); if (d.hadPop) return; bar.classList.contains("on") ? hide() : reveal();
 }
 addEventListener("pointerup", up); addEventListener("pointercancel", up);
+scroller.addEventListener("touchmove", e => { if (down && down.held) e.preventDefault(); }, { passive: false }); // choosing ayat, not scrolling
 scroller.addEventListener("contextmenu", e => e.preventDefault());
 let wheelT = 0; scroller.addEventListener("wheel", e => { if (Math.abs(e.deltaX) < 30 || Math.abs(e.deltaX) < Math.abs(e.deltaY) || performance.now() - wheelT < 900) return; wheelT = performance.now(); flip(e.deltaX < 0 ? 1 : -1); }, { passive: true });
 addEventListener("keydown", e => {
@@ -333,38 +355,61 @@ addEventListener("keydown", e => {
 });
 
 // ---- navigation bar --------------------------------------------------------
-const chip = k => $(`#chips [data-k=${k}]`);
 let focusAyah = null; // set when travelling to an ayah, so the bar names it
 function label() {
   const s = focusAyah && faces(cur).includes(focusAyah.p) ? S[focusAyah.s - 1] : surahShown(cur);
   $("#surah .ar").textContent = s.ar; $("#surah .en").textContent = isAr() ? "" : s.en; $("#surah").setAttribute("aria-label", L().pickSurah(sName(s)));
-  chip("page").lastChild.textContent = num(cur); chip("juz").lastChild.textContent = num(juzAt(cur)); chip("hizb").lastChild.textContent = num(hizbAt(cur));
-  const a = focusAyah && faces(cur).includes(focusAyah.p) ? focusAyah.a : s.page === cur ? 1 : unId(meta.p[cur - 1])[1]; chip("ayah").lastChild.textContent = num(a); label.s = s;
+  label.s = s;
+  if (!scrubbing) track(cur);
 }
+let trip = 0;
+async function travel(go) { const t = ++trip; while (turning) { await new Promise(r => setTimeout(r, 50)); if (t !== trip) return; } go(); } // after any turn under way; the latest wish wins
+// the slider along the bottom
+let scrubbing = false;
+const rail = $("#scrub input"), tip = $("#scrub output");
+const track = p => { rail.value = p; rail.style.setProperty("--f", `calc(${(p - 1) / (LAST - 1)} * (100% - 20px) + 10px)`); rail.setAttribute("aria-valuetext", L().pageLabel(num(p), sName(surahShown(p)))); };
+rail.oninput = () => { const p = +rail.value; scrubbing = true; track(p); tip.textContent = `${L().page} ${num(p)} · ${sName(surahShown(p))} · ${L().juz} ${num(juzAt(p))}`; tip.hidden = false; };
+const letGo = () => { scrubbing = false; tip.hidden = true; };
+rail.onchange = () => { const p = +rail.value; letGo(); closePops(); focusAyah = null; travel(() => goTo(p)); };
+for (const e of ["pointerup", "pointercancel", "blur"]) rail.addEventListener(e, () => setTimeout(() => { if (scrubbing) { letGo(); track(cur); } }, 60));
 const reveal = () => { label(); bar.classList.add("on"); }, hide = () => { closePops(); bar.classList.remove("on"); };
 const place = (pop, btn) => { const r = btn.getBoundingClientRect(); pop.hidden = false; const w = pop.offsetWidth; pop.style.left = clamp(r.left + r.width / 2 - w / 2, 10, innerWidth - w - 10) + "px"; pop.style.top = r.bottom + 8 + "px"; btn.setAttribute("aria-expanded", "true"); };
-function closePops() { let n = false; for (const p of [$("#list"), $("#num"), $("#ayah")]) if (!p.hidden) { p.hidden = true; n = true; } document.querySelectorAll("#bar [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false")); clearSel(); return n; }
+function closePops() { let n = false; for (const p of [$("#list"), $("#pins"), $("#ayah")]) if (!p.hidden) { p.hidden = true; n = true; } document.querySelectorAll("#bar [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false")); clearSel(); return n; }
 
 $("#surah").onclick = () => {
   const D = $("#list"), was = !D.hidden; closePops(); if (was) return;
-  if (!D.children.length) for (const s of S) { const b = el("button"); b.append(el("i", "", num(s.i)), el("span", "", isAr() ? "" : s.en)); const a = el("span", "ar", s.ar); a.lang = "ar"; b.append(a); b.onclick = () => { hide(); toAyah(s.i, 1); }; D.append(b); }
-  place(D, $("#surah")); D.style.left = Math.max(10, $("#surah").getBoundingClientRect().left - 6) + "px";
-  [...D.children].forEach((b, i) => i + 1 === label.s.i ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
-  const c = D.children[label.s.i - 1]; D.scrollTop = c.offsetTop - D.clientHeight / 2 + 24;
+  if (!D.children.length) { // each juz is a quiet heading where it begins, among the surahs
+    const juz = meta.q.slice(0, 240).filter((_, i) => i % 8 === 0); let n = 0;
+    const part = s => { const id = juz[n++], at = id - s.id, b = el("button", "juz"), t = el("span", "", `${L().juz} ${num(n)}`); if (at > 1) t.append(el("small", "", L().fromAyah(num(at)))); b.append(t); b.onclick = () => { hide(); toId(id); }; D.append(b); };
+    for (const s of S) {
+      while (juz[n] === s.id + 1) part(s);
+      const b = el("button"); b.dataset.s = s.i; b.append(el("i", "", num(s.i)), el("span", "", isAr() ? "" : s.en)); const a = el("span", "ar", s.ar); a.lang = "ar"; b.append(a); b.onclick = () => { hide(); toAyah(s.i, 1); }; D.append(b);
+      while (juz[n] <= s.id + s.n) part(s);
+    }
+  }
+  place(D, $("#surah")); D.style.left = clamp($("#surah").getBoundingClientRect().left - 6, 10, innerWidth - D.offsetWidth - 10) + "px";
+  D.querySelector("[aria-current]")?.removeAttribute("aria-current"); const c = D.querySelector(`[data-s="${label.s.i}"]`); c.setAttribute("aria-current", "true"); D.scrollTop = c.offsetTop - D.clientHeight / 2 + 24;
 };
-const KIND = { page: [() => LAST, p => goTo(p)], juz: [() => 30, n => toId(meta.q[(n - 1) * 8])], hizb: [() => 60, n => toId(meta.q[(n - 1) * 4])], ayah: [() => label.s.n, n => toAyah(label.s.i, n)] };
-let asking = null;
-document.querySelectorAll("#chips button").forEach(b => b.onclick = () => {
-  const f = $("#num"), k = b.dataset.k, was = !f.hidden && asking === k; closePops(); if (was) return; asking = k;
-  f.querySelector("label").textContent = L().ask(k, num(KIND[k][0]()), sName(label.s));
-  f.querySelector("p").textContent = ""; const i = $("#numin"); i.value = ""; i.placeholder = b.lastChild.textContent; place(f, b); i.focus();
-});
-$("#num").onsubmit = e => {
-  e.preventDefault(); const raw = $("#numin").value.trim().replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15), n = +raw, max = KIND[asking][0]();
-  if (!raw || !Number.isInteger(n) || n < 1 || n > max) { $("#num p").textContent = L().range(num(max)); $("#numin").select(); return; }
-  const k = asking; $("#numin").blur(); hide(); focusAyah = null; typing = true;
-  keyboardGone().then(() => { typing = false; KIND[k][1](n); });
-};
+$("#marks").onclick = () => { const was = !$("#pins").hidden; closePops(); if (was) return; pinList(); place($("#pins"), $("#marks")); };
+function pinList() { // every bookmark: tap to go there, or edit it
+  const m = $("#pins"); m.textContent = "";
+  if (!st.pins.length) m.append(el("p", "", L().pinHint));
+  for (const k of [...st.pins].sort((a, b) => a.p - b.p || a.a - b.a)) {
+    const d = el("div", "item"), b = el("button", "row"), t = el("span", "", k.n), x = el("button", "x"); t.append(el("small", "", L().pinAt(ayahName(k.s, k.a), num(k.p)))); b.innerHTML = ICON.pin(k.c); b.append(t);
+    b.onclick = () => travel(() => { hide(); toAyah(k.s, k.a); }); x.innerHTML = ICON.edit; x.setAttribute("aria-label", `${L().editPin}: ${k.n}`); x.onclick = () => pinEdit(k); d.append(b, x); m.append(d);
+  }
+}
+function swatches(w, now, pick) {
+  SHADES.forEach((_, c) => { const b = el("button"); b.type = "button"; b.innerHTML = ICON.pin(c); b.setAttribute("aria-label", L().shade[c]); b.setAttribute("aria-pressed", c === now); b.onpointerdown = e => e.preventDefault(); // the keyboard stays as it is
+    b.onclick = () => { w.querySelector("[aria-pressed=true]")?.setAttribute("aria-pressed", false); b.setAttribute("aria-pressed", true); pick(c); }; w.append(b); });
+}
+function pinEdit(k) {
+  const m = $("#pins"), h = el("header"), back = el("button", "x"), i = el("input"), w = el("div", "swatches"), x = el("button", "row"); m.textContent = "";
+  back.innerHTML = ICON.back; back.dataset.back = ""; back.setAttribute("aria-label", L().back); back.onclick = pinList;
+  i.type = "text"; i.maxLength = 24; i.value = k.n; i.autocomplete = "off"; i.setAttribute("aria-label", L().nameLabel); i.oninput = () => { if (i.value.trim()) { k.n = i.value.trim(); save(); } }; i.onkeydown = e => e.key === "Enter" && i.blur(); h.className = "name"; h.append(back, i);
+  swatches(w, k.c, c => { k.c = c; save(); refresh(); });
+  x.append(el("span", "", L().deletePin)); x.style.color = "var(--mark)"; x.onclick = () => { closePops(); dropPin(k); }; m.append(h, w, x);
+}
 let typing = false;
 async function keyboardGone() { // let the on-screen keyboard fold away first, so the page turns on a whole screen
   const v = self.visualViewport, t0 = performance.now(), open = () => innerHeight < G.H - 2 || (v && v.height * v.scale < innerHeight * .85);
@@ -376,43 +421,99 @@ async function toAyah(s, a) { const p = pageOf(idOf(s, a)); focusAyah = { s, a, 
 
 // ---- ayah ------------------------------------------------------------------
 function clearSel() { $("#sel")?.remove(); }
-async function outlineAyah(p, s, a) {
-  const d = await load(p), y = d.a.find(q => q[0] === s && q[1] === a); if (!y || !faces(cur).includes(p) || closed) return null; clearSel();
-  const v = art(p), left = G.two ? G.x + (p % 2 ? G.w : 0) : G.x, N = "http://www.w3.org/2000/svg", svg = document.createElementNS(N, "svg"), path = document.createElementNS(N, "path");
-  svg.id = "sel"; svg.setAttribute("width", G.w); svg.setAttribute("height", G.h); svg.style.left = left + "px"; svg.style.top = G.y + "px";
-  path.setAttribute("d", y[2].map(q => "M" + q.join(" ") + "Z").join("")); path.setAttribute("transform", `translate(${v.x} ${v.y}) scale(${v.s})`); svg.append(path); book.append(svg);
-  const ys = y[2].flat().filter((_, i) => i % 2); return { top: G.y + v.y + Math.min(...ys) * v.s, bottom: G.y + v.y + Math.max(...ys) * v.s };
+async function outlineAyat(from, to) { // wash over a run of ayat, wherever they lie on the open pages
+  const turn = outlineAyat.n = (outlineAyat.n || 0) + 1, open = faces(cur), ds = await Promise.all(open.map(load)); if (closed || turn !== outlineAyat.n) return null; clearSel();
+  const N = "http://www.w3.org/2000/svg", svg = document.createElementNS(N, "svg"), ys = []; svg.id = "sel"; svg.setAttribute("width", G.W); svg.setAttribute("height", G.tall ? G.h : G.H);
+  open.forEach((p, i) => {
+    const v = art(p), left = G.two ? G.x + (p % 2 ? G.w : 0) : G.x, y = ds[i].a.filter(q => { const id = idOf(q[0], q[1]); return id >= from && id <= to; }).flatMap(q => q[2]); if (!y.length) return;
+    const path = document.createElementNS(N, "path"); path.setAttribute("d", y.map(q => "M" + q.join(" ") + "Z").join("")); path.setAttribute("transform", `translate(${left + v.x} ${G.y + v.y}) scale(${v.s})`); svg.append(path);
+    for (const q of y) for (let k = 1; k < q.length; k += 2) ys.push(G.y + v.y + q[k] * v.s);
+  });
+  if (!ys.length) return null; book.append(svg); return { top: Math.min(...ys), bottom: Math.max(...ys) };
 }
-async function glow(s, a) { const r = await outlineAyah(cur, s, a); if (!r) return; if (G.tall) scroller.scrollTo({ top: r.top - G.H * .25, behavior: calm.matches ? "auto" : "smooth" }); const e = $("#sel"); setTimeout(() => e.isConnected && e.remove(), 2600); }
+async function glow(s, a) { const id = idOf(s, a), r = await outlineAyat(id, id); if (!r) return; if (G.tall) scroller.scrollTo({ top: r.top - G.H * .25, behavior: calm.matches ? "auto" : "smooth" }); const e = $("#sel"); setTimeout(() => e.isConnected && e.remove(), 2600); }
 const inside = (q, x, y) => { let r = false; for (let i = 0, j = q.length - 2; i < q.length; j = i, i += 2) if ((q[i + 1] > y) !== (q[j + 1] > y) && x < (q[j] - q[i]) * (y - q[i + 1]) / (q[j + 1] - q[i + 1]) + q[i]) r = !r; return r; };
-async function hold(cx, cy) {
+async function ayahUnder(cx, cy) { // its running number, or 0
   const p = G.two ? norm(cur) + (cx < G.W / 2 ? 1 : 0) : cur, v = art(p), left = G.two ? G.x + (p % 2 ? G.w : 0) : G.x;
-  const x = (cx - left - v.x) / v.s, y = (cy + scroller.scrollTop - G.y - v.y) / v.s, d = await load(p), hit = d.a.find(q => q[2].some(r => inside(r, x, y))); if (!hit) return;
-  const [s, a] = hit, box = await outlineAyah(p, s, a), pop = $("#ayah"); if (!box) return; navigator.vibrate?.(8);
-  bar.classList.remove("on"); pop.textContent = ""; pop.append(el("p", "", ayahName(s, a)));
-  const marked = st.marks.findIndex(m => m.s === s && m.a === a), pinned = st.pin && st.pin.s === s && st.pin.a === a;
-  const add = (icon, text, fn) => { const b = el("button"); b.innerHTML = icon; b.append(text); b.onclick = () => { closePops(); fn(); save(); refresh(); }; pop.append(b); };
-  add(ICON.mark, marked < 0 ? L().mark : L().unmark, () => { marked < 0 ? st.marks.unshift({ s, a, p, t: Date.now() }) : st.marks.splice(marked, 1); say(marked < 0 ? L().marked : L().unmarked); });
-  add(ICON.pin, pinned ? L().pinOff : st.pin ? L().pinMove : L().pinPlace, () => { st.pin = pinned ? null : { s, a, p }; say(pinned ? L().unpinned : L().pinned); });
+  const x = (cx - left - v.x) / v.s, y = (cy + scroller.scrollTop - G.y - v.y) / v.s, hit = (await load(p)).a.find(q => q[2].some(r => inside(r, x, y))); return hit ? idOf(hit[0], hit[1]) : 0;
+}
+async function hold(d) {
+  const id = await ayahUnder(d.x, d.y); if (!id || closed) return; d.anchor = d.from = d.to = id; navigator.vibrate?.(8); bar.classList.remove("on"); if (!d.wide) ayahCard(id, id, d.x, d.y);
+}
+async function stretch(d, x, y) { // still holding: slide over more ayat to take them in
+  d.px = x; d.py = y; if (!d.anchor || (!d.wide && Math.hypot(x - d.x, y - d.y) < 14)) return;
+  if (!d.wide) { d.wide = true; $("#ayah").hidden = true; creep(d); }
+  const id = await ayahUnder(x, y); if (!id || down !== d) return; const from = Math.min(id, d.anchor), to = Math.max(id, d.anchor);
+  if (from !== d.from || to !== d.to || !$("#sel")) { d.from = from; d.to = to; await outlineAyat(from, to); }
+}
+function creep(d) { // sideways phones: the page follows a finger held near the top or bottom
+  if (!G.tall) return; (function f() { if (down !== d) return; const v = d.py > G.H - 56 ? 5 : d.py < 56 ? -5 : 0, t = scroller.scrollTop; if (v) { scroller.scrollTop += v; if (scroller.scrollTop !== t) stretch(d, d.px, d.py); } requestAnimationFrame(f); })();
+}
+function setLight(from, to, c) { // c: a colour, or -1 for none
+  const was = st.lights; st.lights = was.filter(k => { const id = idOf(k.s, k.a); return id < from || id > to; });
+  if (c >= 0) for (let id = from; id <= to; id++) { const [s, a] = unId(id); st.lights.push({ s, a, c }); }
+  closePops(); save(); refresh(); if (c < 0) say(L().unlit, 5000, () => { st.lights = was; save(); refresh(); });
+}
+async function ayahCard(from, to, cx, cy) {
+  const box = await outlineAyat(from, to), pop = $("#ayah"); if (!box) return;
+  const [s, a] = unId(from), [s2, a2] = unId(to), p = pageOf(from), one = from === to; pop.textContent = ""; pop.append(el("p", "", one ? ayahName(s, a) : s === s2 ? L().ayat(sName(S[s - 1]), num(s), num(a), num(a2)) : `${ayahName(s, a)} – ${ayahName(s2, a2)}`));
+  const again = () => { save(); refresh(); };
+  const add = (icon, text, sub, fn) => { const b = el("button", "act"), t = el("span", "", text); b.innerHTML = icon; if (sub) t.append(el("small", "", sub)); b.append(t); b.onclick = fn; pop.append(b); return b; };
+  // highlighting
+  const row = el("div", "lights"), lit = st.lights.filter(k => { const id = idOf(k.s, k.a); return id >= from && id <= to; }), all = lit.length === to - from + 1 && lit.every(k => k.c === lit[0].c) ? lit[0].c : -1; row.setAttribute("role", "group"); row.setAttribute("aria-label", L().light);
+  LIGHTS.forEach((_, c) => { const b = el("button"), i = el("i"); i.style.background = light(c, true); b.append(i); b.setAttribute("aria-label", `${L().light}: ${L().lights[c]}`); b.setAttribute("aria-pressed", c === all); b.onclick = () => setLight(from, to, c === all ? -1 : c); row.append(b); });
+  if (lit.length) { const b = el("button", "none"); b.innerHTML = ICON.x; b.setAttribute("aria-label", L().unlight); b.onclick = () => setLight(from, to, -1); row.append(b); }
+  pop.append(row);
+  if (one) ayahActs(pop, s, a, p, add, again);
   pop.hidden = false; const h = pop.offsetHeight, w = pop.offsetWidth, t = box.top - scroller.scrollTop, b = box.bottom - scroller.scrollTop;
   pop.style.left = clamp(cx - w / 2, 10, G.W - w - 10) + "px"; pop.style.top = (b + h + 14 < G.H ? b + 8 : t - h - 8 > 8 ? t - h - 8 : clamp(cy + 24, 10, G.H - h - 10)) + "px";
 }
+function ayahActs(pop, s, a, p, add, again) { // bookmarks and saving, for a single ayah
+  pop.append(el("hr"));
+  for (const k of st.pins) {
+    if (k.s === s && k.a === a) add(ICON.pin(k.c), L().takeOff(k.n), "", () => { closePops(); dropPin(k); });
+    else add(ICON.pin(k.c), L().moveTo(k.n), L().pinAt(ayahName(k.s, k.a), num(k.p)), () => { closePops(); const was = { s: k.s, a: k.a, p: k.p }; Object.assign(k, { s, a, p }); again(); say(L().moved(k.n), 5000, () => { Object.assign(k, was); again(); }); });
+  }
+  if (st.pins.length < SHADES.length) add(ICON.plus, st.pins.length ? L().newPin : L().place, "", () => namePin(pop, s, a, p));
+  pop.append(el("hr"));
+  const marked = st.marks.findIndex(m => m.s === s && m.a === a);
+  add(marked < 0 ? ICON.star : ICON.starOn, marked < 0 ? L().star : L().unstar, "", () => { closePops(); marked < 0 ? st.marks.unshift({ s, a, p, t: Date.now() }) : st.marks.splice(marked, 1); again(); say(marked < 0 ? L().starred : L().unstarred); });
+}
+function dropPin(k) { const i = st.pins.indexOf(k); st.pins.splice(i, 1); save(); refresh(); say(L().removed(k.n), 5000, () => { st.pins.splice(i, 0, k); save(); refresh(); }); }
+function namePin(pop, s, a, p) { // a name, a colour and Add
+  let c = Math.max(0, SHADES.findIndex((_, c) => !st.pins.some(k => k.c === c))); const w = el("div", "swatches");
+  const f = el("form", "name"), i = el("input"), go = el("button", "go", L().add);
+  const make = async n => {
+    typing = document.activeElement === i; i.blur(); closePops(); if (typing) { await keyboardGone(); typing = false; }
+    st.pins.push({ id: Date.now(), n, c, s, a, p }); save(); refresh(); say(L().placed(n));
+  };
+  i.type = "text"; i.maxLength = 24; i.autocomplete = "off"; i.placeholder = L().nameLabel; i.setAttribute("aria-label", L().nameLabel);
+  i.onfocus = () => { pop.style.top = Math.min(parseFloat(pop.style.top), Math.max(8, Math.min(64, innerHeight * .1))) + "px"; }; // clear of the keyboard
+  f.onsubmit = e => { e.preventDefault(); let k = 1; while (st.pins.some(q => q.n === L().unnamed(num(k)))) k++; make(i.value.trim() || L().unnamed(num(k))); };
+  f.append(i, go); swatches(w, c, n => c = n); pop.textContent = ""; pop.append(f, w); i.focus({ preventScroll: true });
+}
 const ICON = {
-  mark: '<svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M5 2h10v17l-5-4-5 4z" fill="var(--mark)"/></svg>',
-  pin: '<svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M10 21C8 16 4 13 4 8a6 6 0 0 1 12 0c0 5-4 8-6 13z" fill="var(--pin)"/><circle cx="10" cy="8" r="2.3" fill="var(--paper)"/></svg>',
+  pin: c => `<svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path d="M4.5 1.5h11V20L10 15.4 4.5 20z" fill="${shade(c)}" stroke="#d8bd80" stroke-width=".7" stroke-linejoin="round"/></svg>`,
+  plus: '<svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4.5 1.5h11V20L10 15.4 4.5 20zM10 5.2v6M7 8.2h6"/></svg>',
+  star: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--star)" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M10 1.8l2.5 5.3 5.8.7-4.3 4 1.1 5.7L10 14.7l-5.1 2.8L6 11.8l-4.3-4 5.8-.7z"/></svg>',
+  starOn: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.2l2.7 5.7 6.2.8-4.6 4.3 1.2 6.1L10 15.1l-5.5 3 1.2-6.1L1.1 7.7l6.2-.8z" fill="var(--star)"/></svg>',
+  edit: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12.2 2.6l3.2 3.2L6 15.2l-4 .8.8-4z"/></svg>',
   back: '<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2L2 10l8 8"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>',
 };
 function refresh() { flush(); if (!closed) show(); }
-let sayT; function say(t, ms = 1800) { const e = $("#say"); e.textContent = t; e.classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => e.classList.remove("on"), ms); }
+let sayT; function say(t, ms = 1800, undo) {
+  const e = $("#say"); e.textContent = t; if (undo) { const b = el("button", "", L().undo); b.onclick = () => { e.classList.remove("on"); undo(); }; e.append(b); }
+  e.classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => e.classList.remove("on"), ms);
+}
 
 // ---- menu ------------------------------------------------------------------
 const VIEW = {
   root(m) {
     const row = (icon, t, sub, fn) => { const b = el("button", "row"), s = el("span", "", t); if (icon) b.insertAdjacentHTML("afterbegin", icon); if (sub) s.append(el("small", "", sub)); b.append(s); b.onclick = fn; m.append(b); };
-    row(ICON.pin, L().goPin, st.pin ? L().pinAt(ayahName(st.pin.s, st.pin.a), num(st.pin.p)) : L().pinHint, () => { if (!st.pin) return; shutMenu(); hide(); toAyah(st.pin.s, st.pin.a); });
-    row(ICON.mark, L().marks, st.marks.length ? num(st.marks.length) : L().none, () => view("marks"));
+    row(ICON.starOn, L().marks, st.marks.length ? num(st.marks.length) : L().none, () => view("marks"));
     row("", L().settings, "", () => view("settings")); row("", L().about, "", () => view("about"));
+    if (onApple) row("", L().addApp, "", () => view("addApp"));
     if (navigator.serviceWorker?.controller) row("", L().offline, L().offlineSub, saveAll);
     row("", L().shut, "", () => { shutMenu(); hide(); shut(); });
     const sh = el("claude-share"); sh.style.cssText = "display:inline-block;margin-top:18px"; if (self.claude) m.append(sh);
@@ -432,9 +533,11 @@ const VIEW = {
     seg("layout", L().layout, [["auto", L().auto], ["one", L().one], ["two", L().two]], L().layoutHint);
     seg("fit", L().fit, [["close", L().close], ["border", L().border]], L().fitHint);
   },
+  addApp(m) { const d = el("div", "about"), o = el("ol"); d.append(el("p", "", L().addWhy), o); for (const t of L().addSteps) o.append(el("li", "", t)); d.append(el("p", "", L().addMissing)); m.append(d); },
   about(m) { const d = el("div", "about"); d.innerHTML = L().aboutText; m.append(d); },
 };
-const TITLE = { root: "app", marks: "marks", settings: "settings", about: "about" };
+const TITLE = { root: "app", marks: "marks", settings: "settings", addApp: "addApp", about: "about" };
+const onApple = !self.claude && !navigator.standalone && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)); // Safari never offers to install, so the menu explains how
 
 function view(v) {
   menu.textContent = ""; const h = el("header"), t = el("h2", "", L()[TITLE[v]]);
@@ -459,7 +562,7 @@ function apply() {
   $("meta[name=theme-color]").content = closed ? "#134636" : theme.paper; measure(); flush(); return show();
 }
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => {
-  const W = innerWidth, H = innerHeight; if (W === G.W && (H === G.H || !$("#num").hidden || typing)) return; // nothing new, or only the keyboard
+  const W = innerWidth, H = innerHeight; if (W === G.W && (H === G.H || typing || document.activeElement?.type === "text")) return; // nothing new, or only the keyboard
   if (W === G.W && G.tall && H < 560 && !closed && !turning) { G.H = H; return; }                               // a toolbar sliding away: keep the reader's place
   landed(); closePops(); measure(); flush(); scroller.scrollTop = 0; show();
 }, 160); });
