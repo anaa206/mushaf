@@ -2,21 +2,21 @@
 // The Qur'anic outlines come from pages/NNN.json and are painted exactly as given; only colour is chosen here.
 "use strict";
 const THEMES = {
-  cream: { name: "Cream", paper: "#f5ead0", ink: "#2a2018", tint: "#dfcb98", desk: "#a98f6b", desk2: "#8d7452", art: { band: "#4f7d66", deep: "#2f6049", gold: "#ecd9a0", line: "#c8a85c", leaf: "#a9cbb0", pink: "#eeb0b8", core: "#fff3d0", say: "#fdf4de" } },
-  ivory: { name: "Ivory", paper: "#faf5e7", ink: "#231f20", tint: "#c9d9b2", desk: "#b9ab8e", desk2: "#9c8d6f", art: { band: "#4f7d66", deep: "#2f6049", gold: "#efdfae", line: "#c8a85c", leaf: "#b1d0b8", pink: "#f0b4bd", core: "#fff6dc", say: "#fffaec" } },
-  sand:  { name: "Sand",  paper: "#e9d7b4", ink: "#33241a", tint: "#cfae7c", desk: "#8d7150", desk2: "#6e5639", art: { band: "#4a745d", deep: "#2c5943", gold: "#ecd59a", line: "#bd9a4e", leaf: "#a3c2a5", pink: "#eaa8ae", core: "#fdebc4", say: "#f9ecd0" } },
-  night: { name: "Night", paper: "#211a13", ink: "#d9c8a6", tint: "#4b3b26", desk: "#17110b", desk2: "#0c0805", art: { band: "#2d5041", deep: "#264738", gold: "#bda368", line: "#8f7740", leaf: "#6f9a80", pink: "#c98a94", core: "#ecd9ac", say: "#e6d6b4" }, dark: true },
+  ivory: { name: "Ivory", paper: "#fbf8ef", ink: "#1f2622", tint: "#d3decd", desk: "#d5ddd2", desk2: "#c1ccbf", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e2ebda" } },
+  white: { name: "White", paper: "#fdfdfb", ink: "#1e2421", tint: "#d6e0d3", desk: "#e5eae4", desk2: "#d3dbd2", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e5ede1" } },
+  warm: { name: "Cream", paper: "#f9ebd2", ink: "#241f1b", tint: "#dcdcc0", desk: "#d9dabf", desk2: "#c6c8a8", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e7e6c3" } },
+  night: { name: "Night", paper: "#18221d", ink: "#dddccb", tint: "#2f4238", desk: "#101713", desk2: "#0a0f0c", art: { band: "#30443a", deep: "#34493d", gold: "#8d7a4c", leaf: "#7f8e7e", petal: "#cfc6b2", core: "#7a5069", say: "#d6cdb9", plate: "#25362c" }, dark: true },
 };
 const PW = 510.236, PH = 729.448, TAU = Math.PI * 2;
 
 function rng(s) { return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; }
 
-// A tile of soft fibre and grain, reused for paper and leather.
+// A tile of grain for plain leather; the paper itself is one flat colour.
 const grain = {};
 function grainTile(kind) {
   if (grain[kind]) return grain[kind];
   const n = 320, c = document.createElement("canvas"); c.width = c.height = n;
-  const g = c.getContext("2d"), r = rng(kind === "leather" ? 77 : 41);
+  const g = c.getContext("2d"), r = rng(77);
   if (kind === "leather") {
     const im = g.createImageData(n, n), pts = [];
     for (let i = 0; i < 5200; i++) pts.push([r() * n, r() * n]);
@@ -32,15 +32,6 @@ function grainTile(kind) {
       im.data[k] = im.data[k + 1] = im.data[k + 2] = e < .5 ? 0 : 255; im.data[k + 3] = e < .5 ? 34 * (1 - e * 2) : 10 * (e - .5) * 2;
     }
     g.putImageData(im, 0, 0);
-  } else {
-    const im = g.createImageData(n, n);
-    for (let k = 0; k < n * n * 4; k += 4) { const v = r(); im.data[k] = v < .5 ? 90 : 255; im.data[k + 1] = v < .5 ? 60 : 250; im.data[k + 2] = v < .5 ? 20 : 235; im.data[k + 3] = Math.abs(v - .5) * 22; }
-    g.putImageData(im, 0, 0);
-    for (let i = 0; i < 130; i++) {
-      const x = r() * n, y = r() * n, a = r() * TAU, l = 6 + r() * 22;
-      g.strokeStyle = r() < .6 ? "rgba(110,75,25,.055)" : "rgba(255,252,240,.12)"; g.lineWidth = .5 + r() * .7;
-      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l / 2 + r() * 5, y + Math.sin(a) * l / 2 + r() * 5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
-    }
   }
   return grain[kind] = c;
 }
@@ -48,17 +39,13 @@ function grainTile(kind) {
 function paperBase(g, w, h, dpr, T, spine, seam) { // spine: 1 right edge, -1 left edge, 0 none
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = T.paper; g.fillRect(0, 0, w, h);
-  g.save(); g.scale(dpr / 1.5, dpr / 1.5); g.globalAlpha = T.dark ? .35 : 1;
-  g.fillStyle = g.createPattern(grainTile("paper"), "repeat"); g.fillRect(0, 0, w * 1.5 / dpr, h * 1.5 / dpr); g.restore();
-  const v = g.createRadialGradient(w / 2, h * .45, Math.min(w, h) * .3, w / 2, h / 2, Math.hypot(w, h) * .62);
-  v.addColorStop(0, "rgba(120,80,20,0)"); v.addColorStop(1, T.dark ? "rgba(0,0,0,.28)" : "rgba(120,80,20,.13)");
-  g.fillStyle = v; g.fillRect(0, 0, w, h);
-  if (spine) {
+  if (!spine) return; // a page on its own is plain paper
+  {
     const L = Math.min(w * .13, 80 * dpr), x = spine > 0 ? w : 0, k = g.createLinearGradient(x, 0, x - spine * L, 0);
-    const c = T.dark ? "0,0,0" : "85,52,12";
+    const c = T.dark ? "0,0,0" : "30,50,40";
     k.addColorStop(0, `rgba(${c},.16)`); k.addColorStop(.22, `rgba(${c},.065)`); k.addColorStop(.6, `rgba(${c},.018)`); k.addColorStop(1, `rgba(${c},0)`);
     g.fillStyle = k; g.fillRect(spine > 0 ? w - L : 0, 0, L, h);
-    if (seam) { g.fillStyle = T.dark ? "rgba(225,200,155,.3)" : "rgba(85,52,12,.42)"; g.fillRect(0, 0, Math.max(1, Math.round(dpr)), h); } // the fold of the open book
+    if (seam) { g.fillStyle = T.dark ? "rgba(205,220,205,.24)" : "rgba(30,50,40,.34)"; g.fillRect(0, 0, Math.max(1, Math.round(dpr)), h); } // the fold of the open book
   }
 }
 
@@ -183,7 +170,7 @@ function paintCover(w, h, dpr, round, font) {
 }
 
 // The cover pictures. "tall" fills an upright phone; "book" is shown whole everywhere else. The title is set in type, in the empty oval.
-const COVERS = { tall: { src: "cover-tall.webp", w: 1056, h: 2288 }, book: { src: "cover-book.webp", w: 1232, h: 1760 }, leather: { src: "cover-leather.webp" },
+const COVERS = { tall: { src: "cover-tall.webp", w: 1056, h: 2263 }, book: { src: "cover-book.webp", w: 1232, h: 1760 }, leather: { src: "cover-leather.webp" },
   backTall: { src: "cover-back-tall.webp", w: 1056, h: 2288 }, backBook: { src: "cover-back-book.webp", w: 1232, h: 1760 } };
 const pics = {};
 function pic(k) { return pics[k] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete pics[k]; no(Error(k)); }; i.src = COVERS[k].src; }); }
@@ -258,100 +245,82 @@ function paintBare(g, data, shared, view, col, page, A) {
 }
 
 // ---- illumination -----------------------------------------------------------
-// The Complex's outlines for the border, banners and margin markers, coloured green, with gold
-// filigree, a vine and small pink flowers drawn along them. A is the paper's palette (THEMES[..].art).
-function curl(g, x, y, r, a0, dir, turns = 1.2) { // one hair-fine spiral with buds
-  g.beginPath(); for (let i = 0; i <= 22; i++) { const t = i / 22, a = a0 + dir * t * turns * TAU, q = r * (1 - .8 * t); i ? g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q) : g.moveTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.stroke();
-  g.beginPath(); g.arc(x, y, r * .17, 0, TAU); g.fill();
-  for (const t of [.12, .42]) { const a = a0 + dir * t * turns * TAU, q = r * (1 - .8 * t); leaf(g, x + Math.cos(a) * q, y + Math.sin(a) * q, a + dir * .7, r * .5, r * .15 * dir); }
+// The border, surah banner and margin markers are the reader's own pictures. Everything written on
+// them, and everything inside the border, is the Complex's outline as given.
+const pictures = {}, shown = {}; // shown[name]: [for light paper, dimmed for night]
+const picture = name => pictures[name] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => { shown[name] = [i]; ok(i); }; i.onerror = () => { delete pictures[name]; no(Error(name)); }; i.src = `art-${name}.webp`; });
+function pict(name, A) {
+  const p = shown[name]; if (!p) return null; if (A !== THEMES.night.art) return p[0];
+  if (!p[1]) { const c = p[1] = document.createElement("canvas"), i = p[0]; c.width = i.width; c.height = i.height; const q = c.getContext("2d"); q.drawImage(i, 0, 0); q.globalCompositeOperation = "source-atop"; q.fillStyle = "rgba(12,20,16,.30)"; q.fillRect(0, 0, c.width, c.height); }
+  return p[1];
 }
-function flower(g, x, y, r, A, n = 5) { g.fillStyle = A.pink; bloom(g, x, y, r, n); g.fillStyle = A.core; g.beginPath(); g.arc(x, y, r * .23, 0, TAU); g.fill(); }
-const dot = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
-// a vine of width B from one point to another, filigree behind it
-function garland(g, x0, y0, x1, y1, B, A, lw = .6, cell = 2.1) {
-  const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(len / (B * cell) / 2) * 2), st = len / n;
-  g.save(); g.translate(x0, y0); g.rotate(Math.atan2(y1 - y0, x1 - x0)); g.lineCap = "round";
-  g.strokeStyle = g.fillStyle = A.gold; g.lineWidth = lw * .5; g.globalAlpha = .85;
-  for (let i = 0; i < n; i++) {
-    const m = (i + .5) * st, u = i % 2 ? 1 : -1; // u: the side the flower is on
-    for (const f of [-1, 1]) { curl(g, m + f * B * .54, u * B * .2, B * .19, f > 0 ? Math.PI : 0, f * u); curl(g, m + f * B * .34, -u * B * .42, B * .11, f > 0 ? Math.PI : 0, -f * u, 1.1); curl(g, m + f * B * .86, u * B * .4, B * .085, f > 0 ? 0 : Math.PI, f * u, 1); dot(g, m + f * B * .17, u * B * .42, B * .022); }
-    dot(g, m, u * B * .46, B * .03); dot(g, m, -u * B * .47, B * .026);
-    if (i) for (const f of [-1, 1]) dot(g, i * st, f * B * .4, B * .03);
-  }
-  g.globalAlpha = 1; g.strokeStyle = A.gold; g.lineWidth = lw; g.beginPath();
-  for (let i = 0; i <= n * 14; i++) { const x = i * st / 14, y = Math.sin(x / st * Math.PI) * B * .27; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
-  for (let i = 0; i < n; i++) {
-    const m = (i + .5) * st, q = i % 2 ? -1 : 1; g.fillStyle = A.leaf;
-    leaf(g, i * st + st * .1, 0, q * .9, B * .36, -B * .1 * q); leaf(g, i * st + st * .02, 0, Math.PI + q * .9, B * .31, B * .085 * q);
-    leaf(g, m + B * .16, q * B * .27, -.3 * q, B * .3, B * .08 * q); leaf(g, m - B * .16, q * B * .27, Math.PI + .3 * q, B * .3, -B * .08 * q);
-    flower(g, m, -q * B * .13, B * .235, A);
-  }
-  g.restore();
+// the middle of the surah banner and of the opening pages' nameplate, in their pictures' own pixels, filled with a pale green
+const PLATES = { banner: [483,95,483,102,491,107,501,120,512,129,512,138,515,146,524,157,538,164,549,165,556,176,563,180,572,182,1335,182,1350,177,1359,165,1373,163,1383,157,1390,150,1395,141,1397,128,1401,126,1410,115,1426,101,1426,95,1419,91,1412,84,1406,74,1396,67,1394,53,1383,39,1369,32,1358,31,1352,21,1343,16,1333,14,568,15,558,19,552,25,550,31,539,32,526,38,518,46,514,53,512,68,506,71,496,84], opening: [489,396,489,403,499,411,512,428,520,433,525,450,534,460,550,468,567,469,569,471,575,493,1119,493,1126,470,1143,468,1158,461,1169,448,1173,433,1182,427,1194,411,1204,402,1204,396,1191,384,1181,371,1173,366,1172,358,1162,342,1143,332,1126,331,1120,308,575,308,569,329,567,331,547,333,535,339,525,350,520,366,512,371,501,385] };
+function plate(g, name, i, x, y, w, A) {
+  const p = PLATES[name], s = w / i.width; g.beginPath(); for (let k = 0; k < p.length; k += 2) g.lineTo(x + p[k] * s, y + p[k + 1] * s);
+  g.closePath(); g.fillStyle = A.plate; g.fill();
 }
-function banner(g, b, A) { // b: its bounds. The name plate covers the middle.
-  const [l, t, r, d] = b, c = (l + r) / 2, y = (t + d) / 2, h = d - t;
-  g.strokeStyle = A.line; g.lineWidth = .7; g.strokeRect(l + 1.9, t + 1.9, r - l - 3.8, h - 3.8); g.strokeStyle = A.gold; g.lineWidth = .28; g.strokeRect(l + 3.4, t + 3.4, r - l - 6.8, h - 6.8);
-  for (const f of [-1, 1]) { garland(g, c + f * 157.5, y, c + f * 85, y, h * .66, A, .62, 1.48); g.strokeStyle = g.fillStyle = A.gold; g.lineWidth = .3; for (const u of [-1, 1]) curl(g, c + f * 68, y + u * h * .33, 3.2, f > 0 ? 0 : Math.PI, f * u); }
+const FRAME = 41.58; // the border's depth, in page units
+function frame(g, c, A) { const i = pict("border", A); if (i) g.drawImage(i, c - 168.4 - FRAME, 92.8 - FRAME, 336.8 + 2 * FRAME, 543.8 + 2 * FRAME); return !!i; }
+function banner(g, b, A) { const i = pict("banner", A), w = b[2] - b[0]; if (i) { const h = w * i.height / i.width, y = (b[1] + b[3]) / 2 - h / 2; plate(g, "banner", i, b[0], y, w, A); g.drawImage(i, b[0], y, w, h); } return !!i; }
+// a margin marker, as tall as its words need: the ornament, plain sides drawn out to length, then the foot or the ornament again.
+// Its window is see-through in the picture and takes the same pale green as the surah banner.
+function marker(g, cx, t, b, long, A) {
+  const i = pict("marker", A); if (!i) return false; const w = 42, s = w / i.width, TOP = 1100, FOOT = 1740, x = cx - w / 2, y0 = t - 2.6 - 1049 * s, y1 = b + 4.2 + (i.height - 1770) * s, e = .15;
+  const put = (sy, sh, y, h) => g.drawImage(i, 0, sy, i.width, sh, x, y, w, h), a = y0 + TOP * s, z = long ? t + b - a : y1 - (i.height - FOOT) * s, ends = y0 + 1010 * s;
+  g.fillStyle = A.plate; g.fillRect(x + 36 * s, ends, w - 72 * s, (long ? t + b - ends : y1 - 34 * s) - ends);
+  if (z > a) put(TOP + 10, FOOT - TOP - 20, a - e, z - a + 2 * e); put(0, TOP, y0, TOP * s);
+  if (long) { g.save(); g.translate(0, t + b); g.scale(1, -1); put(0, TOP, y0, TOP * s); g.restore(); } else put(FOOT, i.height - FOOT, z, (i.height - FOOT) * s);
+  return true;
 }
-// an ayah marker inside the Complex's own outline: a clear centre for the number, ornament above and below it
+function petal(g, x, y, a, l, w) { const c = Math.cos(a), s = Math.sin(a), p = (u, v) => [x + c * u - s * v, y + s * u + c * v]; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(...p(l * .25, w), ...p(l * .62, w), ...p(l, 0)); g.bezierCurveTo(...p(l * .62, -w), ...p(l * .25, -w), x, y); g.fill(); }
+// an ayah marker in the manner of the border: a slim ring round a clear centre, a small flower at its head and foot
 function ayahMark(g, it, shared, A) {
-  const [, , m, d, e] = it, o = outline(d, shared), k = Math.abs(m[0]), x = (e[0] + e[2]) / 2, z = (e[2] - e[0]) / 17.2, y = (e[1] + e[3]) / 2 + .7 * z, r = 7.5 * z;
-  g.save(); g.beginPath(); g.rect(e[0] - 2, e[1] - 2, e[2] - e[0] + 4, e[3] - e[1] + 4); g.arc(x, y, r, 0, TAU, true); g.clip("evenodd"); // nothing is drawn in the centre
-  g.save(); g.transform(...m); g.fillStyle = A.deep; g.fill(o); g.strokeStyle = A.line; g.lineWidth = .5 * z / k; g.stroke(o); g.restore();
-  for (const u of [-1, 1]) {
-    const t = y + u * (r + 1.75 * z); g.fillStyle = A.gold;
-    for (const f of [-1, 1]) { leaf(g, x + f * 1.5 * z, t + u * .2 * z, f > 0 ? -u * .5 : Math.PI + u * .5, 4.4 * z, .9 * z * f * u); dot(g, x + f * 6.5 * z, y + u * 5.2 * z, .36 * z); }
-    g.fillStyle = A.pink; bloom(g, x, t, 1.65 * z, 5); g.fillStyle = A.core; dot(g, x, t, .5 * z);
+  const e = it[4], z = (e[2] - e[0]) / 17.2, x = (e[0] + e[2]) / 2, y = (e[1] + e[3]) / 2 + .55 * z, U = Math.PI / 2;
+  g.save(); g.translate(x, y); g.scale(z, z); g.lineJoin = "round";
+  const shape = new Path2D(); for (const [u, a] of [[-1, -U], [1, U]]) { // ring and pointed tips in one outline
+    const A0 = a - .8, A1 = a + .8, r = 8.8, p = q => [Math.cos(q) * r, Math.sin(q) * r], T = u * 12.5; shape[u < 0 ? "moveTo" : "lineTo"](...p(A0));
+    const [ax, ay] = p(A0), [bx, by] = p(A1); shape.bezierCurveTo(ax * .86, ay + u * 1.7, ax * .42, u * 10.2, ax * .3, u * 10.8); shape.quadraticCurveTo(ax * .12, u * 11.4, 0, T); shape.quadraticCurveTo(bx * .12, u * 11.4, bx * .3, u * 10.8); shape.bezierCurveTo(bx * .42, u * 10.2, bx * .86, by + u * 1.7, bx, by); shape.arc(0, 0, r, A1, A1 + Math.PI - 1.6);
   }
-  g.restore(); g.strokeStyle = A.line; g.lineWidth = .55 * z; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
+  shape.closePath();
+  g.save(); const hole = new Path2D(); hole.rect(-14, -16, 28, 32); hole.arc(0, 0, 7.1, 0, TAU, true); g.clip(hole, "evenodd"); // the centre keeps its pale green
+  g.fillStyle = A.deep; g.fill(shape); g.strokeStyle = A.gold; g.lineWidth = .42; g.stroke(shape);
+  for (const u of [-1, 1]) {
+    const a = u * U, b = u * 7.75; g.fillStyle = A.leaf; for (const f of [-1, 1]) petal(g, f * .9, b + u * .3, a - f * u * 1.2, 3.2, .5);
+    g.fillStyle = A.petal; for (const f of [-1, 1]) petal(g, f * .2, b, a - f * u * .66, 2.5, .72); petal(g, 0, b - u * .1, a, 3.2, .85); g.fillStyle = A.core; petal(g, 0, b, a, 1.8, .42);
+  }
+  g.restore(); g.strokeStyle = A.petal; g.lineWidth = .4; g.beginPath(); g.arc(0, 0, 7.32, 0, TAU); g.stroke(); g.strokeStyle = A.gold; g.lineWidth = .3; g.beginPath(); g.arc(0, 0, 7.03, 0, TAU); g.stroke(); g.restore();
 }
-// The two opening pages carry no banner of their own, so they borrow the one used on every other page (here from page 342).
-const BANNER = [[0.0013333333,0,0,-0.0013333333,336.53773,97.95187],"m0 0c247-19 827-89 1475-556 647-467 1365-1331 1884-2940 3-8 9-15 18-17 2-1 4-1 7-1 6 0 12 2 16 6 789 654 1469 1028 2069 1193 253 69 491 102 718 102 309 0 596-60 866-167 468-186 888-515 1287-920 399-405 776-886 1160-1377 3-4 6-7 9-10 615-785 1250-1594 2020-2144 582-415 1242-682 2029-682 229 0 470 23 722 71l91 18 50-77c416-636 1871-2716 4271-3802l96-43-17-104c-19-121-30-247-30-374 0-162 17-320 48-472l23-107-101-45c-2412-1084-3873-3174-4290-3810l-50-77-91 17c-252 48-493 71-722 71-787 0-1447-267-2029-682-770-550-1405-1358-2020-2143-1-2-2-3-3-4-2-2-4-5-6-7-384-490-761-971-1160-1376-399-406-819-734-1287-920-270-107-557-167-866-167-227 0-465 32-718 102-600 165-1280 540-2069 1193-4 4-10 6-16 6-3 0-5-1-7-1-9-3-15-9-18-17-519-1609-1237-2473-1884-2940-648-467-1227-538-1475-557-167-12-512-16-898-16-194 0-397 1-593 3-589 4-1118 13-1118 13h-19453-29803-21168c0 0-529-9-1117-13-197-2-400-3-594-3-386 0-731 4-897 16-248 18-828 90-1475 557-647 467-1365 1331-1884 2940-3 8-10 14-18 17-2 0-4 1-7 1-6 0-12-2-17-6-789-654-1469-1028-2068-1193-253-70-492-102-719-102-309 0-595 60-865 167-469 186-889 514-1287 920-399 405-776 886-1161 1376-2 3-4 6-6 8-617 788-1252 1596-2022 2146-583 415-1243 682-2029 682-230 0-470-23-723-71l-90-17-51 77c-416 636-1877 2726-4289 3810l-100 45 22 107c31 152 47 310 47 472 0 127-10 252-30 374l-16 104 96 43c2400 1086 3855 3167 4270 3802l51 77 90-18c253-48 493-71 723-71 786 0 1446 267 2029 682 770 550 1405 1359 2020 2144 1 1 2 2 3 3 1 2 3 5 5 7 385 491 762 972 1161 1377 398 405 818 734 1287 920 270 107 556 167 866 167 226 0 465-33 718-102 599-165 1279-539 2068-1193 5-4 11-6 17-6 3 0 5 0 7 1 8 2 15 9 18 17 519 1609 1237 2473 1884 2940 647 467 1227 537 1474 556 167 12 513 16 899 16 193 0 396-1 593-2 588-5 1117-14 1117-14h19746 30856 19824c0 0 527 9 1116 14 196 1 400 2 593 2 386 0 731-4 898-16m-162277-25767h248913v27816h-248913z"], OPEN = { s: .72, y: 232, drop: 36 };
-function openingBanner(g, A) {
-  const s = OPEN.s; g.save(); g.transform(s, 0, 0, s, 255 - 286.15 * s, OPEN.y - 113.75 * s); g.save(); g.transform(...BANNER[0]); g.fillStyle = A.deep; g.fill(new Path2D(BANNER[1]), "evenodd"); g.restore(); banner(g, [120.2, 95.2, 452.1, 132.3], A); g.restore();
+const OPEN = { x: 85.2, y: 125.4, w: 339.8, name: [255, 196, 205.5, 1.22] }; // the panel of the two opening pages, its circle set exactly round the script; the surah's name moves to its plate, a little larger
+// a corner of a page in one paper's colours, for settings: border, banner and plain paper, with no script to cut through
+async function paintSample(g, T, w, h) {
+  g.fillStyle = T.paper; g.fillRect(0, 0, w, h); await Promise.all([picture("border"), picture("banner")]).catch(() => {}); const s = w / 100; g.imageSmoothingQuality = "high"; g.setTransform(s, 0, 0, s, -400 * s, -46 * s);
+  if (!frame(g, 286.5, T.art)) { g.fillStyle = T.art.band; g.fillRect(400, 52, 92, 38); g.fillRect(456, 52, 36, 600); } banner(g, [120.2, 98, 452.1, 135], T.art);
 }
 function paintBody(g, P, shared, view, col, page, A) { // the script, its ayah markers and any surah banner
-  const base = () => g.setTransform(view.s, 0, 0, view.s, view.x, view.y);
-  if (page < 3) { base(); openingBanner(g, A); }
+  const base = () => g.setTransform(view.s, 0, 0, view.s, view.x, view.y); g.imageSmoothingQuality = "high";
+  if (page < 3) { base(); const i = pict("opening", A); if (i) plate(g, "opening", i, OPEN.x, OPEN.y, OPEN.w, A), g.drawImage(i, OPEN.x, OPEN.y, OPEN.w, OPEN.w * i.height / i.width); }
+  base(); g.fillStyle = A.plate; for (const [k, , , , e] of P.body) if (k === 1 && e && e[2] - e[0] <= 300 && e[2] - e[0] > 13) { const z = (e[2] - e[0]) / 17.2; g.beginPath(); g.arc((e[0] + e[2]) / 2, (e[1] + e[3]) / 2 + .55 * z, 7.25 * z, 0, TAU); g.fill(); } // pale green inside each ayah circle, laid down before the script
   for (const it of P.body) {
     const [k, eo, m, d, b] = it, wide = k === 1 && b && b[2] - b[0] > 300; base();
-    if (k === 1 && !wide) { ayahMark(g, it, shared, A); continue; }
-    g.save(); if (page < 3 && b && b[3] < 210) g.translate(0, OPEN.drop); // the surah's name, set into its banner
-    g.transform(...m); g.fillStyle = k === 1 ? A.deep : col[k]; g.fill(outline(d, shared), eo ? "evenodd" : "nonzero"); g.restore();
-    if (wide) banner(g, b, A);
+    if (k === 1 && !wide) { if (b[2] - b[0] > 13) ayahMark(g, it, shared, A); continue; } // the files hold a few spare scraps under the numbers: no marker for those
+    if (wide && banner(g, b, A)) continue;
+    g.save(); if (page < 3 && b && b[3] < 210) { const [x, y, to, q] = OPEN.name; g.translate(x, to); g.scale(q, q); g.translate(-(b[0] + b[2]) / 2, -(b[1] + b[3]) / 2); }
+    g.transform(...m); g.fillStyle = k === 1 ? A.leaf : col[k]; g.fill(outline(d, shared), eo ? "evenodd" : "nonzero"); g.restore();
   }
-}
-function marker(g, it, shared, A) { // a hizb, juz or sajdah marker in the margin
-  const [, , m, d, e] = it, o = outline(d, shared), x = (e[0] + e[2]) / 2, h = e[3] - e[1], k = Math.abs(m[0]);
-  g.save(); g.transform(...m); g.fillStyle = A.deep; g.fill(o); g.strokeStyle = A.line; g.lineWidth = 1 / k; g.stroke(o); g.clip(o); g.transform(1 / m[0], 0, 0, 1 / m[3], -m[4] / m[0], -m[5] / m[3]);
-  const both = h > 96, ys = h > 130 ? [e[1] + 42, e[3] - 42] : both ? [e[1] + 21, e[3] - 21] : [e[1] + (h < 90 ? 38 : 39)], z = h > 130 || !both ? 1 : .7;
-  ys.forEach((y, i) => {
-    const u = i ? -1 : 1; g.strokeStyle = g.fillStyle = A.gold; g.lineWidth = .32;
-    for (const f of [-1, 1]) { curl(g, x + f * 11 * z, y + u * 7 * z, 4 * z, f > 0 ? Math.PI : 0, f * u); curl(g, x + f * 7 * z, y - u * 9 * z, 3 * z, f > 0 ? Math.PI : 0, -f * u); dot(g, x + f * 16 * z, y, .5); }
-    dot(g, x, y - u * 15 * z, .6); g.fillStyle = A.leaf; for (const f of [-1, 1]) { leaf(g, x + f * 5 * z, y, f > 0 ? 0 : Math.PI, 8.5 * z, 2 * f); leaf(g, x + f * 2.5 * z, y - u * 4.5 * z, -u * (Math.PI / 2 - f * .5 * u), 7 * z, 1.7 * f); }
-    flower(g, x, y, 5.8 * z, A, 8);
-  });
-  g.restore();
 }
 // tight: the sides run off the screen to leave room for the script
 function paintSoft(g, data, shared, view, col, page, A, tight) {
-  const P = sortParts(data, shared, page), c = textCentre(page), base = () => g.setTransform(view.s, 0, 0, view.s, view.x, view.y);
+  const P = sortParts(data, shared, page), c = textCentre(page), base = (x = 0) => g.setTransform(view.s, 0, 0, view.s, view.x + x * view.s, view.y);
   const put = ([, eo, m, d], fill, q = 1, x = 0, y = 0) => { base(); g.transform(q, 0, 0, q, x, y); g.transform(...m); g.fillStyle = fill; g.fill(outline(d, shared), eo ? "evenodd" : "nonzero"); };
-  if (P.border) {
-    put(P.border, A.band); g.strokeStyle = A.line; g.lineWidth = .8 / Math.abs(P.border[2][0]); g.stroke(outline(P.border[3], shared)); base();
-    {
-      const l = c - 181, r = c + 181, t = 80, b = 649, B = 17;
-      if (tight) for (const y of [t, b]) garland(g, c - 178, y, c + 178, y, B, A);
-      else {
-        garland(g, l + 7, t, r - 7, t, B, A); garland(g, r - 7, b, l + 7, b, B, A); garland(g, r, t + 7, r, b - 7, B, A); garland(g, l, b - 7, l, t + 7, B, A);
-        for (const x of [l, r]) for (const y of [t, b]) flower(g, x, y, 6, A, 8);
-      }
-      g.strokeStyle = A.gold; g.lineWidth = .35; g.strokeRect(c - 172.2, 88.6, 344.4, 552); g.strokeStyle = A.line; g.lineWidth = .5; g.strokeRect(c - 168.4, 92.8, 336.8, 543.8);
-    }
+  base(); g.imageSmoothingQuality = "high"; if (P.border && !frame(g, c, A)) put(P.border, A.band);
+  if (!tight) { // markers stand a little further out, clear of the border, each with its own label
+    let pale = true; const off = page % 2 ? 6 : -6, text = P.side.filter(it => it[0] !== 1);
+    for (const it of P.side) if (it[0] === 1) { const e = it[4], L = text.map(l => l[4]).filter(l => l[1] >= e[1] - 2 && l[3] <= e[3] + 2); base(off); if (!L.length || !marker(g, (e[0] + e[2]) / 2, Math.min(...L.map(l => l[1])), Math.max(...L.map(l => l[3])), e[3] - e[1] > 130, A)) { pale = false; put(it, A.band, 1, off); } }
+    text.forEach(it => put(it, pale ? col[0] : A.say, 1, off));
   }
-  if (!tight) { P.side.forEach(it => { if (it[0] === 1) { base(); marker(g, it, shared, A); } }); P.side.forEach(it => it[0] === 1 || put(it, A.say)); }
   paintBody(g, P, shared, view, col, page, A);
-  const H = P.head, l = Math.min(...H.map(h => h[1][0])), r = Math.max(...H.map(h => h[1][2])), b = Math.max(...H.map(h => h[1][3])), q = tight && H.length ? Math.min(1, TEXT_HALF * 2 / (r - l)) : 1;
-  H.forEach(h => tight ? put(h[0], col[0], q, c - (l + r) / 2 * q, b - b * q) : put(h[0], col[0])); P.foot.forEach(h => put(h[0], col[0]));
+  const H = P.head, l = Math.min(...H.map(h => h[1][0])), r = Math.max(...H.map(h => h[1][2])), b = Math.max(...H.map(h => h[1][3])), q = tight && H.length ? Math.min(1, TEXT_HALF * 2 / (r - l)) : 1; // heading and page number make room for the border
+  H.forEach(h => tight ? put(h[0], col[0], q, c - (l + r) / 2 * q, b - b * q - 9) : put(h[0], col[0], 1, 0, -9)); P.foot.forEach(h => put(h[0], col[0], 1, 0, 8));
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
