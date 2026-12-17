@@ -599,7 +599,7 @@ async function saveAll() { // installed copy only: the service worker keeps what
 function apply() {
   speak(); theme = THEMES[st.set.paper]; const r = document.documentElement; r.classList.toggle("night", !!theme.dark);
   for (const k of ["paper", "tint", "desk", "desk2"]) r.style.setProperty("--" + k, theme[k]);
-  $("meta[name=theme-color]").content = closed ? "#134636" : theme.paper; measure(); flush(); return show();
+  measure(); flush(); return show();
 }
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => {
   const W = innerWidth, H = innerHeight; if (W === G.W && (H === G.H || typing || document.activeElement?.type === "text")) return; // nothing new, or only the keyboard
