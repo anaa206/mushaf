@@ -176,7 +176,7 @@ async function show() { // lay the current opening on the desk
   }
   cs.forEach((c, i) => { c.style.cssText = `left:${G.two && !closed ? G.x + (i ? 0 : G.w) : left}px;top:${B.y}px;width:${B.w}px;height:${B.h}px`; c.setAttribute("role", "img"); c.setAttribute("aria-label", closed ? (side === "back" ? L().backLabel : L().coverLabel) : L().pageLabel(num(c.page), sName(surahAt(c.page)))); book.append(c); });
   if (!closed && cur > LAST - 6) pic(G.full && G.W / G.H < .55 ? "backTall" : "backBook").catch(() => {});
-  if (!closed) { label(); setTimeout(() => { if (mine === show.n) for (const p of [cur + step(), cur - step()]) if (p >= 1 && p <= LAST) faces(p).forEach(q => sheet(q).then(c => gl.ok && gl.tex(c)).catch(() => {})); }, 120); }
+  if (!closed) { label(); setTimeout(() => { if (mine === show.n) for (const p of [cur + step(), cur - step(), cur + 2 * step()]) if (p >= 1 && p <= LAST) faces(p).forEach(q => sheet(q).then(c => gl.ok && gl.tex(c)).catch(() => {})); }, 120); }
 }
 
 // ---- the turning leaf (WebGL) ----------------------------------------------
@@ -236,6 +236,9 @@ const gl = (() => {
 let arrive = null; // finishes the current movement at once if the screen changes under it
 const landed = () => { const f = arrive; arrive = null; turning = null; $("#gl").style.visibility = "hidden"; book.style.visibility = ""; if (f) f(); };
 let turning = null; // {t, dir, draw, finish}
+function hurry() { // a new turn while the last page is still falling: count that page as turned and go on
+  if (!turning || !turning.going) return; const f = arrive; arrive = turning = null; if (f) f(); show();
+}
 async function prepare(dir, target) { // dir +1 onward, -1 back
   const to = norm(target), from = norm(cur), y0 = -scroller.scrollTop, now = await Promise.all(faces(from).map(sheet)), next = await Promise.all(faces(to).map(sheet));
   const { w, h, y } = G, hx = G.two ? G.W / 2 : G.x + w, slide = st.set.turn === "slide";
@@ -264,7 +267,7 @@ function run(T, goal, ms, fn) {
 }
 async function settle(T, go, ms, fn) {
   arrive = go ? () => { cur = T.to; st.page = cur; save(); } : null;
-  const ok = await run(T, go ? 1 : 0, ms, fn); if (!ok) return;
+  T.going = go; const ok = await run(T, go ? 1 : 0, ms, fn); if (!ok) return;
   arrive = null;
   if (go) { cur = T.to; st.page = cur; save(); scroller.scrollTop = 0; await show(); }
   requestAnimationFrame(() => requestAnimationFrame(() => { if (turning === T) { $("#gl").style.visibility = "hidden"; turning = null; } }));
@@ -277,10 +280,11 @@ async function goTo(p) { // travel to any page with a single turn
   if (still()) { cur = p; st.page = p; save(); scroller.scrollTop = 0; return show(); }
   const hold = turning = { t: 0 }; arrive = () => { cur = p; st.page = p; save(); };
   const slow = setTimeout(() => turning === hold && say(L().opening(num(p)), 4000), 500);
-  try { const T = await prepare(norm(p) > norm(cur) ? 1 : -1, p); clearTimeout(slow); if (turning !== hold) return; if ($("#say").textContent === L().opening(num(p))) $("#say").classList.remove("on"); T.to = p; turning = T; T.draw(0); $("#gl").style.visibility = "visible"; await settle(T, true, st.set.turn === "slide" ? 420 : 820, ease); }
+  try { const T = await prepare(norm(p) > norm(cur) ? 1 : -1, p); clearTimeout(slow); if (turning !== hold) return; if ($("#say").textContent === L().opening(num(p))) $("#say").classList.remove("on"); T.to = p; turning = T; T.draw(0); $("#gl").style.visibility = "visible"; await settle(T, true, st.set.turn === "slide" ? 260 : 460, ease); }
   catch { clearTimeout(slow); if (turning === hold) { turning = arrive = null; say(L().noPage, 4000); } }
 }
 function flip(dir) {
+  hurry();
   if (closed) return dir > 0 === (side === "front") ? open() : 0;
   const p = norm(cur) + dir * step();
   if (p < 1) return shut(); if (p > LAST) return shutBack();
@@ -328,14 +332,14 @@ addEventListener("pointermove", e => {
     if (Math.hypot(dx, dy) > 9) { clearTimeout(d.timer); d.moved = true; }
     if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15 && !d.dead) {
       d.drag = dx > 0 ? 1 : -1; try { scroller.setPointerCapture(e.pointerId); } catch {}
-      const p = norm(cur) + d.drag * step(); d.plain = closed || still() || p < 1 || p > LAST || turning;
+      hurry(); const p = norm(cur) + d.drag * step(); d.plain = closed || still() || p < 1 || p > LAST || turning;
       if (!d.plain) { const hold = turning = { t: 0 }; hide(); prepare(d.drag, p).then(T => { if (turning !== hold) return; turning = T; T.grab.v = ((d.y / G.H) - .5) * 4; d.T = T; move(d); $("#gl").style.visibility = "visible"; if (d.end) release(d); }).catch(() => { turning = null; }); }
     } else if (Math.abs(dy) > 14) d.dead = true;
   }
   if (d.drag) { const now = performance.now(); d.v = .7 * (d.v || 0) + .3 * (e.clientX - d.px) / Math.max(1, now - (d.pt || now - 16)); d.px = e.clientX; d.pt = now; if (d.T) move(d); }
 });
 function move(d) { const q = clamp((d.px - d.x) * d.drag, 0, 1e4); d.T.t = st.set.turn === "slide" ? clamp(q / G.W, 0, 1) : Math.acos(clamp(1 - q / G.w, -1, 1)) / Math.PI; d.T.draw(d.T.t); }
-function release(d) { const go = d.v * d.drag > .25 || (d.T.t > .36 && d.v * d.drag > -.2), left = go ? 1 - d.T.t : d.T.t; settle(d.T, go, 200 + 480 * left, easeOut); }
+function release(d) { const go = d.v * d.drag > .25 || (d.T.t > .36 && d.v * d.drag > -.2), left = go ? 1 - d.T.t : d.T.t; settle(d.T, go, 110 + 230 * left, easeOut); }
 function up(e) {
   const d = down; if (!d || e.pointerId !== d.id) return; down = null; clearTimeout(d.timer);
   if (d.held) { if (d.wide) ayahCard(d.from, d.to, e.clientX || d.px, e.clientY || d.y); return; }
@@ -577,6 +581,11 @@ if (self.claude?.use) (async () => {
   const far = snap.exists ? snap.data() : null; cloud = ref;
   if (far && far.u > st.u) { adopt(JSON.parse(JSON.stringify(far))); cur = st.page; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} if (!turning) apply(); } else if (st.u) save();
 })().catch(() => {});
-if (!self.claude && "serviceWorker" in navigator && self.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (!self.claude && "serviceWorker" in navigator && self.isSecureContext) {
+  const sw = navigator.serviceWorker, had = !!sw.controller; let fresh = false;
+  const renew = () => { if (fresh && (document.hidden || (closed && !turning && !menu.classList.contains("on")))) location.reload(); }; // a new version shows itself on the cover, or once the reader looks away: never mid-page
+  sw.addEventListener("controllerchange", () => { if (had) { fresh = true; renew(); } });
+  sw.register("sw.js", { updateViaCache: "none" }).then(r => document.addEventListener("visibilitychange", () => { renew(); if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+}
 if (location.hash === "#test") self.T = { S, meta, st, goTo, open, shut, flip, toAyah, hold, sheet, prepare, gl, apply, load, shared, get G() { return G; }, get cur() { return cur; }, get turning() { return turning; } };
 })();

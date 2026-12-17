@@ -183,7 +183,7 @@ function paintCover(w, h, dpr, round, font) {
 }
 
 // The cover pictures. "tall" fills an upright phone; "book" is shown whole everywhere else. The title is set in type, in the empty oval.
-const COVERS = { tall: { src: "cover-tall.webp", w: 1056, h: 2288, oval: [530.5, 1120, 118] }, book: { src: "cover-book.webp", w: 1232, h: 1760, oval: [617.5, 884.5, 150] }, leather: { src: "cover-leather.webp" },
+const COVERS = { tall: { src: "cover-tall.webp", w: 1056, h: 2288 }, book: { src: "cover-book.webp", w: 1232, h: 1760 }, leather: { src: "cover-leather.webp" },
   backTall: { src: "cover-back-tall.webp", w: 1056, h: 2288 }, backBook: { src: "cover-back-book.webp", w: 1232, h: 1760 } };
 const pics = {};
 function pic(k) { return pics[k] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete pics[k]; no(Error(k)); }; i.src = COVERS[k].src; }); }
@@ -202,11 +202,6 @@ async function pictureCover(w, h, dpr, full, font) {
     if (!full) { g.beginPath(); g.roundRect(0, 0, w, h, [9 * dpr, 3 * dpr, 3 * dpr, 9 * dpr]); g.clip(); }
     s = Math.max(w / K.w, h / K.h); x = (w - K.w * s) / 2; y = (h - K.h * s) / 2; g.drawImage(im, x, y, K.w * s, K.h * s);
   }
-  const [ox, oy, r] = K.oval, X = x + ox * s, Y = y + oy * s, R = r * s, gold = g.createLinearGradient(X - R, Y - R, X + R, Y + R);
-  [[0, "#b98322"], [.25, "#f4cf5e"], [.45, "#cf9a2c"], [.62, "#ffe391"], [.82, "#d7a334"], [1, "#a8751b"]].forEach(([p, k]) => gold.addColorStop(p, k));
-  g.textAlign = "center"; g.textBaseline = "alphabetic"; g.direction = "rtl"; g.font = `${R * .64}px ${font}`;
-  const say = () => { g.fillText("ٱلۡقُرۡءَانُ", X, Y - R * .13); g.fillText("ٱلۡكَرِيمُ", X, Y + R * .7); };
-  g.save(); g.shadowColor = "rgba(0,14,6,.85)"; g.shadowBlur = R * .05; g.shadowOffsetX = R * .012; g.shadowOffsetY = R * .03; g.fillStyle = gold; say(); g.restore();
   const gr = g.createLinearGradient(w, 0, w * .965, 0); [[0, .42], [.35, .1], [.6, .26], [1, 0]].forEach(([p, o]) => gr.addColorStop(p, `rgba(0,18,8,${o})`)); g.fillStyle = gr; g.fillRect(w * .965, 0, w * .035, h);
   return c;
 }

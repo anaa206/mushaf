@@ -24,8 +24,8 @@ en: {
 <h3>Ayah index</h3>
 <p>Checked against the Complex’s developer text database, Uthmanic Hafs version 18 (<a href="https://github.com/thetruetruth/quran-data-kfgqpc" target="_blank" rel="noopener">open copy</a>). All 6,236 ayat matched on page and line.</p>
 <h3>Cover</h3>
-<p>Cover pictures made for this app with Muse, Meta’s AI image generator. The title is set in the Complex’s font, named below.</p>
-<h3>Font for surah names and cover title</h3>
+<p>Cover pictures made for this app with Muse, Meta’s AI image generator. The round calligraphy, “The Noble Quran”, is <a href="https://commons.wikimedia.org/wiki/File:HolyQuran-icon-green.svg" target="_blank" rel="noopener">HolyQuran-icon-green.svg</a> from Wikimedia Commons, under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. It was recoloured in gold and set into the cover, and this version is shared under the same licence.</p>
+<h3>Font for surah names</h3>
 <p>KFGQPC HAFS Uthmanic Script, version 18. © King Fahd Glorious Quran Printing Complex. Used unmodified under its free licence. It may not be sold or altered.</p>
 <h3>Open-source work</h3>
 <p>Page files converted to SVG from the Complex’s originals by <a href="https://github.com/yaqiin/quran-svg" target="_blank" rel="noopener">yaqiin/quran-svg</a>. Ayah positions by <a href="https://github.com/quran-ws/quran-svg" target="_blank" rel="noopener">Quran.ws</a> (CC BY 4.0, adapted). Juz and hizb divisions from <a href="https://github.com/quran-center/quran-meta" target="_blank" rel="noopener">quran-meta</a> (MIT). Menu lettering in Alegreya Sans and Noto Naskh Arabic (SIL Open Font License).</p>
@@ -55,8 +55,8 @@ ar: {
 <h3>فهرس الآيات</h3>
 <p>رُوجع على قاعدة بيانات المجمع للمطورين، الخط العثماني برواية حفص، الإصدار ١٨ (<a href="https://github.com/thetruetruth/quran-data-kfgqpc" target="_blank" rel="noopener">نسخة مفتوحة</a>). وتطابقت الآيات كلها، وعددها ٦٢٣٦، في الصفحة والسطر.</p>
 <h3>الغلاف</h3>
-<p>صور الغلاف أُعدّت لهذا التطبيق بأداة الذكاء الاصطناعي <bdi>Muse</bdi> من شركة <bdi>Meta</bdi>. أما العنوان فمكتوب بخط المجمع المذكور أدناه.</p>
-<h3>خط أسماء السور وعنوان الغلاف</h3>
+<p>صور الغلاف أُعدّت لهذا التطبيق بأداة الذكاء الاصطناعي <bdi>Muse</bdi> من شركة <bdi>Meta</bdi>. أما المخطوطة الدائرية «القرآن الكريم» فهي <bdi><a href="https://commons.wikimedia.org/wiki/File:HolyQuran-icon-green.svg" target="_blank" rel="noopener">HolyQuran-icon-green.svg</a></bdi> من ويكيميديا كومنز، برخصة <bdi><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></bdi>. وقد لُوّنت بالذهبي ووُضعت على الغلاف، وهذه النسخة متاحة بالرخصة نفسها.</p>
+<h3>خط أسماء السور</h3>
 <p>خط حفص بالرسم العثماني، الإصدار ١٨. جميع الحقوق محفوظة لمجمع الملك فهد لطباعة المصحف الشريف. استُخدم دون تعديل وفق رخصته المجانية، ولا يجوز بيعه ولا تعديله.</p>
 <h3>أعمال مفتوحة المصدر</h3>
 <p>حوّل مشروع <a href="https://github.com/yaqiin/quran-svg" target="_blank" rel="noopener">yaqiin/quran-svg</a> ملفات المجمع الأصلية إلى صيغة SVG. ومواضع الآيات من <a href="https://github.com/quran-ws/quran-svg" target="_blank" rel="noopener">Quran.ws</a> (رخصة <bdi>CC BY 4.0</bdi>، مع تعديل). وتقسيم الأجزاء والأحزاب من <a href="https://github.com/quran-center/quran-meta" target="_blank" rel="noopener">quran-meta</a> (رخصة MIT). وخطا القوائم <bdi>Noto Naskh Arabic</bdi> و<bdi>Alegreya Sans</bdi> (رخصة SIL للخطوط المفتوحة).</p>
