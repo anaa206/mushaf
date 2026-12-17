@@ -2,9 +2,9 @@
 // The Qur'anic outlines come from pages/NNN.json and are painted exactly as given; only colour is chosen here.
 "use strict";
 const THEMES = {
-  ivory: { name: "Ivory", paper: "#fbf8ef", ink: "#1f2622", tint: "#d3decd", desk: "#d5ddd2", desk2: "#c1ccbf", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e2ebda" } },
-  white: { name: "White", paper: "#fdfdfb", ink: "#1e2421", tint: "#d6e0d3", desk: "#e5eae4", desk2: "#d3dbd2", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e5ede1" } },
-  warm: { name: "Cream", paper: "#f9ebd2", ink: "#241f1b", tint: "#dcdcc0", desk: "#d9dabf", desk2: "#c6c8a8", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e7e6c3" } },
+  ivory: { name: "Ivory", paper: "#fbf8ef", ink: "#1f2622", tint: "#d3decd", desk: "#94a592", desk2: "#7e907d", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e2ebda" } },
+  white: { name: "White", paper: "#fdfdfb", ink: "#1e2421", tint: "#d6e0d3", desk: "#9dab9f", desk2: "#87968a", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e5ede1" } },
+  warm: { name: "Cream", paper: "#f9ebd2", ink: "#241f1b", tint: "#dcdcc0", desk: "#a5a880", desk2: "#8f926a", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e7e6c3" } },
   night: { name: "Night", paper: "#18221d", ink: "#dddccb", tint: "#2f4238", desk: "#101713", desk2: "#0a0f0c", art: { band: "#30443a", deep: "#34493d", gold: "#8d7a4c", leaf: "#7f8e7e", petal: "#cfc6b2", core: "#7a5069", say: "#d6cdb9", plate: "#25362c" }, dark: true },
 };
 const PW = 510.236, PH = 729.448, TAU = Math.PI * 2;
