@@ -5,8 +5,28 @@ const THEMES = {
   ivory: { name: "Ivory", paper: "#fbf8ef", ink: "#1f2622", tint: "#d3decd", desk: "#94a592", desk2: "#7e907d", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e2ebda" } },
   white: { name: "White", paper: "#fdfdfb", ink: "#1e2421", tint: "#d6e0d3", desk: "#9dab9f", desk2: "#87968a", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e5ede1" } },
   warm: { name: "Cream", paper: "#f9ebd2", ink: "#241f1b", tint: "#dcdcc0", desk: "#a5a880", desk2: "#8f926a", art: { band: "#3e5644", deep: "#3e5644", gold: "#b99a55", leaf: "#a9b8a6", petal: "#fbf8f0", core: "#7d4f6d", say: "#f7f5ec", plate: "#e7e6c3" } },
-  night: { name: "Night", paper: "#18221d", ink: "#dddccb", tint: "#2f4238", desk: "#101713", desk2: "#0a0f0c", art: { band: "#30443a", deep: "#34493d", gold: "#8d7a4c", leaf: "#7f8e7e", petal: "#cfc6b2", core: "#7a5069", say: "#d6cdb9", plate: "#25362c" }, dark: true },
+  night: { name: "Night", paper: "#18221d", ink: "#dddccb", tint: "#2f4238", desk: "#101713", desk2: "#0a0f0c", art: { band: "#30443a", deep: "#34493d", gold: "#8d7a4c", leaf: "#7f8e7e", petal: "#cfc6b2", core: "#7a5069", say: "#d6cdb9", plate: "#25362c", dim: true }, dark: true },
 };
+// the decoration's colour: green as drawn, or navy or red. Each changes the border, banners, markers, cover and bars;
+// per paper: [tint, desk, desk2, band and ring, leaf, pale fill], and for night its own paper too
+const DECORS = {
+  green: { bar: "#3e5644", rim: "#123d30", accent: ["#3e5644", "#708f7c"], pin: ["#35503f", "#9db5a4"], cover: ["#1c5a45", "#134636", "#0a2c22", "#0c3327"] },
+  navy: { bar: "#2c3c58", rim: "#18243a", accent: ["#2c3c58", "#8197bd"], pin: ["#2f4568", "#a3b4d0"], cover: ["#2a4068", "#1c2d4d", "#0f1a30", "#13213a"], night: "#161d2a",
+    ivory: ["#d0d8e4", "#8e9bb0", "#7a879c", "#2c3c58", "#a6b1c4", "#dfe6f0"], white: ["#d4dbe6", "#97a3b6", "#828ea2", "#2c3c58", "#a6b1c4", "#e3e9f2"], warm: ["#d9d6cc", "#a3a28f", "#8d8c79", "#2c3c58", "#a6b1c4", "#e2e0d4"], dark: ["#2c3a52", "#0e131c", "#080b11", "#2e3c56", "#7f8a9e", "#222c3e"] },
+  red: { bar: "#6a2a2f", rim: "#45171c", accent: ["#6a2a2f", "#c0868b"], pin: ["#6e2a30", "#d0a3a6"], cover: ["#7a2a30", "#5c1d23", "#3a0f14", "#40141a"], night: "#231719",
+    ivory: ["#e6d2d0", "#b49b97", "#9d8480", "#6a2a2f", "#c8a9a6", "#f1e2de"], white: ["#e8d6d4", "#b9a3a0", "#a28c89", "#6a2a2f", "#c8a9a6", "#f3e6e3"], warm: ["#e3cdb8", "#b8a089", "#a18972", "#6a2a2f", "#c8a9a6", "#efdcc6"], dark: ["#4a2c30", "#170e10", "#0f090a", "#52292e", "#9b7f7f", "#36222a"] },
+};
+let decor = "green";
+const dressed = {};
+function look(paper, d = decor) { // a paper in the chosen decoration
+  const T = THEMES[paper], D = DECORS[d], c = D[T.dark ? "dark" : paper]; if (!c) return T;
+  return dressed[d + paper] ||= { ...T, paper: T.dark ? D.night : T.paper, tint: c[0], desk: c[1], desk2: c[2], art: { ...T.art, band: c[3], deep: c[3], leaf: c[4], plate: c[5] } };
+}
+function setDecor(d) { // the pictures come again in the new colour
+  if (!DECORS[d] || d === decor) return; decor = d;
+  for (const o of [pictures, shown, pics]) for (const k in o) delete o[k];
+}
+const decorPath = f => decor === "green" ? f : `decor/${decor}/${f}`;
 const PW = 510.236, PH = 729.448, TAU = Math.PI * 2;
 
 function rng(s) { return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; }
@@ -94,9 +114,9 @@ function paintCover(w, h, dpr, round, font) {
   const g = c.getContext("2d"), u = Math.min(w, h * .72), cx = w / 2, cy = h / 2;
   if (round) { g.beginPath(); g.roundRect(0, 0, w, h, [round, 3 * dpr, 3 * dpr, round]); g.clip(); }
   const bg = g.createRadialGradient(cx, h * .38, u * .1, cx, cy, Math.hypot(w, h) * .6);
-  bg.addColorStop(0, "#1c5a45"); bg.addColorStop(.55, "#134636"); bg.addColorStop(1, "#0a2c22"); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  const [c0, c1, c2, c3] = DECORS[decor].cover; bg.addColorStop(0, c0); bg.addColorStop(.55, c1); bg.addColorStop(1, c2); g.fillStyle = bg; g.fillRect(0, 0, w, h);
 
-  const deep = "#0c3327";
+  const deep = c3;
   // gilding is drawn on its own layer so it can be pressed into the leather
   const L = document.createElement("canvas"); L.width = w; L.height = h; const o = L.getContext("2d");
   const gold = o.createLinearGradient(0, 0, w, h);
@@ -173,7 +193,7 @@ function paintCover(w, h, dpr, round, font) {
 const COVERS = { tall: { src: "cover-tall.webp", w: 1056, h: 2263 }, book: { src: "cover-book.webp", w: 1232, h: 1760 }, leather: { src: "cover-leather.webp" },
   backTall: { src: "cover-back-tall.webp", w: 1056, h: 2288 }, backBook: { src: "cover-back-book.webp", w: 1232, h: 1760 } };
 const pics = {};
-function pic(k) { return pics[k] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete pics[k]; no(Error(k)); }; i.src = COVERS[k].src; }); }
+function pic(k) { return pics[k] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete pics[k]; no(Error(k)); }; i.src = decorPath(COVERS[k].src); }); }
 async function pictureCover(w, h, dpr, full, font) {
   const a = w / h, kind = full && a < .55 ? "tall" : "book", framed = full && kind === "book", K = COVERS[kind];
   const [im, hide] = await Promise.all([pic(kind), framed ? pic("leather") : null]);
@@ -248,9 +268,9 @@ function paintBare(g, data, shared, view, col, page, A) {
 // The border, surah banner and margin markers are the reader's own pictures. Everything written on
 // them, and everything inside the border, is the Complex's outline as given.
 const pictures = {}, shown = {}; // shown[name]: [for light paper, dimmed for night]
-const picture = name => pictures[name] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => { shown[name] = [i]; ok(i); }; i.onerror = () => { delete pictures[name]; no(Error(name)); }; i.src = `art-${name}.webp`; });
+const picture = name => pictures[name] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => { shown[name] = [i]; ok(i); }; i.onerror = () => { delete pictures[name]; no(Error(name)); }; i.src = decorPath(`art-${name}.webp`); });
 function pict(name, A) {
-  const p = shown[name]; if (!p) return null; if (A !== THEMES.night.art) return p[0];
+  const p = shown[name]; if (!p) return null; if (!A.dim) return p[0];
   if (!p[1]) { const c = p[1] = document.createElement("canvas"), i = p[0]; c.width = i.width; c.height = i.height; const q = c.getContext("2d"); q.drawImage(i, 0, 0); q.globalCompositeOperation = "source-atop"; q.fillStyle = "rgba(12,20,16,.30)"; q.fillRect(0, 0, c.width, c.height); }
   return p[1];
 }
@@ -283,8 +303,9 @@ function ayahMark(g, it, shared, A) {
     const [ax, ay] = p(A0), [bx, by] = p(A1); shape.bezierCurveTo(ax * .86, ay + u * 1.7, ax * .42, u * 10.2, ax * .3, u * 10.8); shape.quadraticCurveTo(ax * .12, u * 11.4, 0, T); shape.quadraticCurveTo(bx * .12, u * 11.4, bx * .3, u * 10.8); shape.bezierCurveTo(bx * .42, u * 10.2, bx * .86, by + u * 1.7, bx, by); shape.arc(0, 0, r, A1, A1 + Math.PI - 1.6);
   }
   shape.closePath();
-  g.save(); const hole = new Path2D(); hole.rect(-14, -16, 28, 32); hole.arc(0, 0, 7.1, 0, TAU, true); g.clip(hole, "evenodd"); // the centre keeps its pale green
-  const tag = self.tagOf?.(e); if (tag?.gold) { g.strokeStyle = tag.gold; g.lineWidth = 2.6; g.stroke(shape); } g.fillStyle = A.deep; g.fill(shape); g.strokeStyle = A.gold; g.lineWidth = .42; g.stroke(shape);
+  g.save(); const hole = new Path2D(); hole.rect(-26, -28, 52, 56); hole.arc(0, 0, 7.1, 0, TAU, true); g.clip(hole, "evenodd"); // the centre keeps its pale green
+  const tag = self.tagOf?.(e); if (tag?.gold) { const k = Math.hypot(g.getTransform().a, g.getTransform().b); g.save(); g.shadowColor = tag.glow; g.strokeStyle = tag.gold; g.lineWidth = 2.6; for (const b of [7, 3.5]) { g.shadowBlur = b * k; g.stroke(shape); } g.restore(); } // a saved ayah: a gold edge with a soft glow round it
+  g.fillStyle = A.deep; g.fill(shape); g.strokeStyle = A.gold; g.lineWidth = .42; g.stroke(shape);
   for (const u of [-1, 1]) {
     const a = u * U, b = u * 7.75; g.fillStyle = A.leaf; for (const f of [-1, 1]) petal(g, f * .9, b + u * .3, a - f * u * 1.2, 3.2, .5);
     g.fillStyle = A.petal; for (const f of [-1, 1]) petal(g, f * .2, b, a - f * u * .66, 2.5, .72); petal(g, 0, b - u * .1, a, 3.2, .85); g.fillStyle = A.core; petal(g, 0, b, a, 1.8, .42);

@@ -9,7 +9,8 @@ const book = $("#book"), scroller = $("#scroll"), bar = $("#bar"), menu = $("#me
 // ---- saved state -----------------------------------------------------------
 const KEY = "mushaf.v1";
 // pins: the movable bookmarks, one per reading session. marks: saved ayat. lights: highlighted ayat.
-let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", trans: "sahih", trOpen: "off" }, u: 0 };
+let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", decor: "green", trans: "sahih", trOpen: "off", reciter: "husary" }, u: 0 };
+const RECITERS = { husary: "Husary_128kbps", husaryT: "Husary_Muallim_128kbps", basit: "Abdul_Basit_Murattal_192kbps", matroud: "Abdullah_Matroud_128kbps", hudhaify: "Hudhaify_128kbps", muaiqly: "MaherAlMuaiqly128kbps", ayyoub: "Muhammad_Ayyoub_128kbps", minshawi: "Minshawy_Murattal_128kbps", ghamdi: "Ghamadi_40kbps", shuraym: "Saood_ash-Shuraym_128kbps" }; // EveryAyah folders
 const SHADES = [["#23876a", "#5fcba3"], ["#c2402f", "#f2897a"], ["#2a6fc0", "#79b4f2"], ["#8a4a9c", "#cf94e0"], ["#c48a0e", "#f3c64e"], ["#c4487f", "#f297bf"], ["#d06a1c", "#f5a463"]]; // jade, madder red, lapis, plum, gold, rose, saffron: bright, and at home beside the green and gold
 const shade = c => (SHADES[c] || SHADES[0])[THEMES[st.set.paper].dark ? 1 : 0];
 const LIGHTS = [["255,200,30,.4", "255,206,70,.34"], ["80,190,130,.33", "110,215,155,.3"], ["70,160,240,.32", "110,185,250,.32"], ["245,105,135,.32", "250,130,160,.32"], ["160,110,235,.3", "185,145,250,.33"]]; // on light paper, on dark paper
@@ -19,16 +20,16 @@ function carryPin(o) { // the single pin of earlier versions becomes the first b
   if (o && o.pin && !Array.isArray(o.pins)) st.pins = [{ id: 1, n: STR[o.set?.lang === "ar" ? "ar" : "en"].names[0], c: 0, s: o.pin.s, a: o.pin.a, p: o.pin.p }];
   delete st.pin;
 }
-const adopt = o => { if (o && typeof o === "object") st = { ...st, ...o, page: clamp(o.page | 0 || 1, 1, LAST), marks: Array.isArray(o.marks) ? o.marks : [], lights: Array.isArray(o.lights) ? o.lights.filter(k => k && k.s && k.a && LIGHTS[k.c]) : [], set: { ...st.set, ...(o.set || {}) } }; carryPin(o); if (!THEMES[st.set.paper]) st.set.paper = "ivory"; if (!STR[st.set.lang]) st.set.lang = "en"; if (!["sahih", "hilali", "none"].includes(st.set.trans)) st.set.trans = "sahih"; if (st.set.fit === "full") st.set.fit = "border"; else if (st.set.fit !== "border") st.set.fit = "close"; };
+const adopt = o => { if (o && typeof o === "object") st = { ...st, ...o, page: clamp(o.page | 0 || 1, 1, LAST), marks: Array.isArray(o.marks) ? o.marks : [], lights: Array.isArray(o.lights) ? o.lights.filter(k => k && k.s && k.a && LIGHTS[k.c]) : [], set: { ...st.set, ...(o.set || {}) } }; carryPin(o); if (!THEMES[st.set.paper]) st.set.paper = "ivory"; if (!STR[st.set.lang]) st.set.lang = "en"; if (!["sahih", "hilali", "none"].includes(st.set.trans)) st.set.trans = "sahih"; if (!RECITERS[st.set.reciter]) st.set.reciter = "husary"; if (!DECORS[st.set.decor]) st.set.decor = "green"; if (st.set.fit === "full") st.set.fit = "border"; else if (st.set.fit !== "border") st.set.fit = "close"; };
 try { adopt(JSON.parse(localStorage.getItem(KEY))); } catch {}
 const L = () => STR[st.set.lang], isAr = () => st.set.lang === "ar";
 const num = n => isAr() ? String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]) : String(n); // numerals follow the language
 const sName = s => isAr() ? s.ar : s.en;
 function speak() { // dress the fixed parts of the screen in the chosen language
   document.documentElement.lang = st.set.lang; document.title = L().app;
-  for (const id of ["list", "pins", "stars", "ayah", "menu", "say"]) $("#" + id).dir = L().dir;
+  for (const id of ["list", "pins", "stars", "recite", "ayah", "menu", "say", "audio"]) $("#" + id).dir = L().dir;
   scroller.setAttribute("aria-label", L().app); bar.setAttribute("aria-label", L().nav); menu.setAttribute("aria-label", L().settings); $("#more").setAttribute("aria-label", L().settings); $("#saved").setAttribute("aria-label", L().marks); $("#stars").setAttribute("aria-label", L().marks); $("#ayah").setAttribute("aria-label", L().ayahOpts);
-  $("#marks").setAttribute("aria-label", L().pinHead); $("#pins").setAttribute("aria-label", L().pinHead); $("#scrub input").setAttribute("aria-label", L().scrub); $("#scrub output").dir = L().dir; $("#list").textContent = "";
+  $("#marks").setAttribute("aria-label", L().pinHead); $("#play").setAttribute("aria-label", L().recite); $("#recite").setAttribute("aria-label", L().recite); $("#pins").setAttribute("aria-label", L().pinHead); $("#scrub input").setAttribute("aria-label", L().scrub); $("#scrub output").dir = L().dir; $("#list").textContent = "";
 }
 let cloud = null, saveT;
 function save() {
@@ -118,7 +119,7 @@ async function sheet(p) { // a finished page image at the current size
   self.tagOf = null;
   if (st.pins.length || st.marks.length) { // on the ayah's own marker: a bookmark colours its centre, a star gives it a gold edge; nothing else on the page
     const inside = (x, y, f) => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if ((f[i + 1] > y) !== (f[j + 1] > y) && x < (f[j] - f[i]) * (y - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c; return c; };
-    const want = new Map(); for (const k of st.marks) want.set(idOf(k.s, k.a), { gold: T.dark ? "#d9b65a" : "#c39a2e" }); for (const k of st.pins) want.set(idOf(k.s, k.a), { ...want.get(idOf(k.s, k.a)), fill: (SHADES[k.c] || SHADES[0])[T.dark ? 0 : 1] });
+    const want = new Map(); for (const k of st.marks) want.set(idOf(k.s, k.a), { gold: T.dark ? "#e2c068" : "#c9a032", glow: T.dark ? "rgba(240,200,90,.85)" : "rgba(222,170,40,.9)" }); for (const k of st.pins) want.set(idOf(k.s, k.a), { ...want.get(idOf(k.s, k.a)), fill: (SHADES[k.c] || SHADES[0])[T.dark ? 0 : 1] });
     const own = d.a.filter(q => want.has(idOf(q[0], q[1]))), memo = new Map();
     self.tagOf = e => { const key = e.join(); if (memo.has(key)) return memo.get(key); const x = (e[0] + e[2]) / 2, y = (e[1] + e[3]) / 2; let r = null; for (const q of own) if (q[2].some(f => inside(x, y, f))) { r = want.get(idOf(q[0], q[1])); break; } if (!r) { let best = 1e9; for (const q of own) { const f = q[2][q[2].length - 1]; for (let i = 0; i < f.length; i += 2) { const dd = Math.hypot(f[i] - x, f[i + 1] - y); if (dd < best) { best = dd; if (dd < 12) r = want.get(idOf(q[0], q[1])); } } } } memo.set(key, r); return r; };
   }
@@ -408,7 +409,7 @@ rail.onchange = () => { const p = +rail.value; letGo(); closePops(); focusAyah =
 for (const e of ["pointerup", "pointercancel", "blur"]) rail.addEventListener(e, () => setTimeout(() => { if (scrubbing) { letGo(); track(cur); } }, 60));
 const reveal = () => { label(); bar.classList.add("on"); }, hide = () => { closePops(); bar.classList.remove("on"); };
 const place = (pop, btn) => { pop.style.top = bar.offsetHeight + "px"; pop.hidden = false; btn.setAttribute("aria-expanded", "true"); }; // drops straight from the bar, flush with its side
-function closePops() { let n = false; for (const p of [$("#list"), $("#pins"), $("#stars"), $("#ayah")]) if (!p.hidden) { p.hidden = true; n = true; } document.querySelectorAll("#bar [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false")); clearSel(); return n; }
+function closePops() { let n = false; for (const p of [$("#list"), $("#pins"), $("#stars"), $("#recite"), $("#ayah")]) if (!p.hidden) { p.hidden = true; n = true; } document.querySelectorAll("#bar [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false")); clearSel(); return n; }
 
 $("#surah").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#surah")); fillList("surah"); };
 $("#pg").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#pg")); fillList("page"); }; // the page number opens the same menu, at the pages
@@ -468,9 +469,9 @@ const toId = id => toAyah(...unId(id));
 async function toAyah(s, a) { const p = pageOf(idOf(s, a)); focusAyah = { s, a, p }; await goTo(p); if (a > 1 && !closed && cur === p) glow(s, a); }
 
 // ---- ayah ------------------------------------------------------------------
-function clearSel() { $("#sel")?.remove(); }
+function clearSel(all) { const e = $("#sel"); if (e && (all || !e.classList.contains("reading"))) e.remove(); } // the wash of the ayah being recited stays until it moves on
 async function outlineAyat(from, to) { // wash over a run of ayat, wherever they lie on the open pages
-  const turn = outlineAyat.n = (outlineAyat.n || 0) + 1, open = faces(cur), ds = await Promise.all(open.map(load)); if (closed || turn !== outlineAyat.n) return null; clearSel();
+  const turn = outlineAyat.n = (outlineAyat.n || 0) + 1, open = faces(cur), ds = await Promise.all(open.map(load)); if (closed || turn !== outlineAyat.n) return null; clearSel(true);
   const N = "http://www.w3.org/2000/svg", svg = document.createElementNS(N, "svg"), ys = []; svg.id = "sel"; svg.setAttribute("width", G.W); svg.setAttribute("height", G.tall ? G.h : G.H);
   open.forEach((p, i) => {
     const v = art(p), left = G.two ? G.x + (p % 2 ? G.w : 0) : G.x, y = ds[i].a.filter(q => { const id = idOf(q[0], q[1]); return id >= from && id <= to; }).flatMap(q => q[2]); if (!y.length) return;
@@ -551,6 +552,7 @@ function ayahActs(pop, s, a, p, add, again, lights, lit) { // bookmark, save and
   const marked = st.marks.findIndex(m => m.s === s && m.a === a);
   tool("star", marked < 0 ? ICON.star : ICON.starOn, marked < 0 ? L().star : L().unstar).onclick = () => { closePops(); marked < 0 ? st.marks.unshift({ s, a, p, t: Date.now() }) : st.marks.splice(marked, 1); again(); say(marked < 0 ? L().starred : L().unstarred); };
   tool("light", ICON.marker(lit >= 0 ? light(lit, true) : "none"), L().light, w => w.append(lights));
+  tool("play", ICON.play, L().playAyah).onclick = () => { closePops(); recite(idOf(s, a), idOf(s, a)); };
   pop.append(bar, panel);
   if (st.set.trans !== "none") {
     pop.append(el("hr")); const b = add(ICON.book, L().trShow, "", () => { const o = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", o); w.hidden = !o; w.textContent = ""; if (o) fill(); st.set.trOpen = o ? "on" : "off"; save(); fitPop(pop); }), w = el("div", "fold"), open = st.set.trOpen === "on";
@@ -585,6 +587,11 @@ const ICON = {
   more: '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>',
   pinLine: '<svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 1.5h11V20L10 15.4 4.5 20z"/></svg>',
   marker: c => `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 19.5h8" stroke-linecap="round" stroke="${c === "none" ? "currentColor" : c}" stroke-width="${c === "none" ? 1.5 : 3.2}"/><path d="M14.6 2.8l4.6 4.6-8.4 8.4H6.2v-4.6z"/><path d="M12.4 5l4.6 4.6"/><path d="M6.2 15.8l-1.8 1.8" stroke-linecap="round"/></svg>`,
+  play: '<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.8v14.4L18 11z"/></svg>',
+  prev: '<svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M5 4h2.2v14H5zM18 4v14L8.4 11z"/></svg>',
+  next: '<svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M17 4h-2.2v14H17zM4 4v14l9.6-7z"/></svg>',
+  pause: '<svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M6 4h3.6v14H6zM12.4 4H16v14h-3.6z"/></svg>',
+  loop: '<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V8.5A3.5 3.5 0 0 1 7.5 5H17M14.5 2.5 17 5l-2.5 2.5M18 12v1.5a3.5 3.5 0 0 1-3.5 3.5H5M7.5 19.5 5 17l2.5-2.5"/></svg>',
   book: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.6C8.2 3.4 5.6 3 2.5 3.3v12.2c3.1-.3 5.7.1 7.5 1.3 1.8-1.2 4.4-1.6 7.5-1.3V3.3C14.4 3 11.8 3.4 10 4.6zM10 4.6v12.2"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>',
 };
@@ -592,6 +599,71 @@ function refresh() { flush(); if (!closed) show(); }
 let sayT; function say(t, ms = 1800, undo) {
   const e = $("#say"); e.textContent = t; if (undo) { const b = el("button", "", L().undo); b.onclick = () => { e.classList.remove("on"); undo(); }; e.append(b); }
   e.classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => e.classList.remove("on"), ms);
+}
+
+// ---- recitation: ayah by ayah from EveryAyah, streamed ------------------------
+const RATES = [1, 1.25, 1.5, .75], TOTAL = 6236;
+const au = { el: new Audio(), q: [], i: 0, loop: false, rate: 1, live: false, warm: null };
+const mp3 = (s, a) => `https://everyayah.com/data/${RECITERS[st.set.reciter]}/${String(s).padStart(3, "0")}${String(a).padStart(3, "0")}.mp3`;
+const pageSpan = p => [meta.p[p - 1], p < LAST ? meta.p[p] - 1 : TOTAL];
+function recite(from, to) { // a bismillah goes before the first ayah of each surah but al-Fatihah and at-Tawbah
+  au.q = []; for (let id = from; id <= to; id++) { const [s, a] = unId(id); if (a === 1 && s !== 1 && s !== 9) au.q.push(-id); au.q.push(id); }
+  au.i = 0; au.live = true; $("#scrub").classList.add("playing"); audioBar(); sing(); reveal();
+}
+async function sing() {
+  const it = au.q[au.i], id = Math.abs(it), [s, a] = unId(id); au.el.src = it < 0 ? mp3(1, 1) : mp3(s, a); au.el.playbackRate = au.rate; au.el.preservesPitch = true;
+  au.el.play().then(() => audioBar()).catch(e => { if (e.name !== "AbortError") { say(L().noAudio, 4000); stopReciting(); } });
+  const n = au.q[au.i + 1]; if (n) { const [ns, na] = unId(Math.abs(n)); au.warm = new Audio(n < 0 ? mp3(1, 1) : mp3(ns, na)); au.warm.preload = "auto"; }
+  if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: ayahName(s, a), artist: L().reciters[st.set.reciter], album: L().app });
+  audioBar(); follow(id);
+}
+async function follow(id) { // the page goes where the recitation goes, and the ayah is washed while it's read
+  const p = pageOf(id); if (closed) return;
+  if (!faces(cur).includes(p)) { await goTo(p); while (turning) await new Promise(r => setTimeout(r, 80)); }
+  if (!au.live || Math.abs(au.q[au.i]) !== id || !$("#ayah").hidden) return; const r = await outlineAyat(id, id); if (!r) return; $("#sel")?.classList.add("reading");
+  if (G.tall && (r.top - scroller.scrollTop < 60 || r.bottom - scroller.scrollTop > G.H - 160)) scroller.scrollTo({ top: r.top - G.H * .25, behavior: calm.matches ? "auto" : "smooth" });
+}
+function skip(d) { // to the next or previous ayah; a bismillah counts with the ayah it opens
+  if (!au.live) return; const q = au.q, at = q[au.i] < 0 ? au.i + 1 : au.i, start = k => q[k - 1] < 0 ? k - 1 : k; let k = at + d;
+  while (k >= 0 && k < q.length && q[k] < 0) k += d;
+  if (k >= q.length) { if (!au.loop) return stopReciting(); k = q[0] < 0 ? 1 : 0; }
+  if (k < 0) k = at; au.i = start(k); sing();
+}
+au.el.onended = () => { au.i++; if (au.i >= au.q.length) { if (!au.loop) return stopReciting(); au.i = 0; } sing(); };
+au.el.onerror = () => { if (au.live && au.el.src) { say(L().noAudio, 4000); stopReciting(); } };
+function stopReciting() { au.live = false; au.el.pause(); au.el.removeAttribute("src"); au.warm = null; $("#scrub").classList.remove("playing"); $("#audio").hidden = true; if ($("#sel")?.classList.contains("reading")) clearSel(true); }
+function audioBar() { // play or pause, repeat, speed, and stop, above the page slider
+  const w = $("#audio"); if (!au.live) { w.hidden = true; return; } w.hidden = false; w.textContent = ""; const id = Math.abs(au.q[au.i] || 0), [s, a] = unId(id || 1);
+  const btn = (html, label, fn, cls) => { const b = el("button", cls || ""); b.innerHTML = html; b.setAttribute("aria-label", label); b.onclick = fn; w.append(b); return b; };
+  btn(ICON.prev, L().prevAyah, () => skip(-1), "skip");
+  btn(au.el.paused ? ICON.play : ICON.pause, au.el.paused ? L().resume : L().pause, () => { au.el.paused ? au.el.play() : au.el.pause(); audioBar(); });
+  btn(ICON.next, L().nextAyah, () => skip(1), "skip");
+  btn(ICON.loop, L().repeat, () => { au.loop = !au.loop; audioBar(); }).setAttribute("aria-pressed", au.loop);
+  const now = el("span", "now"), run = el("span", "", `${L().short[st.set.reciter]} · ${ayahName(s, a)}`); now.append(run); w.append(now);
+  requestAnimationFrame(() => { const d = run.scrollWidth - now.clientWidth; now.classList.toggle("long", d > 2); if (d > 2) { now.style.setProperty("--d", (isAr() ? d : -d) + "px"); now.style.setProperty("--t", Math.max(6, d / 12 + 4) + "s"); } }); // too long to fit: it drifts slowly to its end and back
+  btn(num(au.rate) + "×", L().speed, () => { au.rate = RATES[(RATES.indexOf(au.rate) + 1) % RATES.length]; au.el.playbackRate = au.rate; audioBar(); }, "rate").textContent = (isAr() ? num(au.rate).replace(".", "٫") : au.rate) + "×";
+  btn(ICON.x, L().stop, stopReciting);
+}
+au.el.onpause = au.el.onplay = () => audioBar();
+if ("mediaSession" in navigator) { const ms = navigator.mediaSession; ms.setActionHandler("play", () => au.el.play()); ms.setActionHandler("pause", () => au.el.pause()); ms.setActionHandler("stop", stopReciting); ms.setActionHandler("nexttrack", () => skip(1)); ms.setActionHandler("previoustrack", () => skip(-1)); }
+$("#play").onclick = () => { const was = !$("#recite").hidden; closePops(); if (was) return; reciteMenu(); place($("#recite"), $("#play")); };
+function reciteMenu() { // who recites, and how much: this page, this surah, or chosen ayat
+  const m = $("#recite"); m.textContent = ""; m.append(el("h3", "", L().reciter));
+  const who = el("select", "who"); who.setAttribute("aria-label", L().reciter); // one choice, kept for every recitation until changed
+  for (const k of Object.keys(RECITERS).sort((a, b) => L().reciters[a].localeCompare(L().reciters[b], st.set.lang))) { const o = el("option", "", L().reciters[k]); o.value = k; who.append(o); }
+  who.value = st.set.reciter; who.onchange = () => { st.set.reciter = who.value; save(); audioBar(); }; m.append(who);
+  const row = (t, sub, fn) => { const b = el("button", "row"), x = el("span", "", t); if (sub) x.append(el("small", "", sub)); b.innerHTML = ICON.play; b.append(x); b.onclick = fn; m.append(b); return b; };
+  const f = faces(cur).slice().sort((a, b) => a - b), from = pageSpan(f[0])[0], to = pageSpan(f[f.length - 1])[1], s = S.indexOf(label.s || surahShown(cur)) + 1, sf = S[s - 1].id + 1, st2 = S[s - 1].id + S[s - 1].n;
+  row(f.length > 1 ? L().thesePages : L().thisPage, `${L().page} ${f.map(num).join("–")}`, () => { closePops(); recite(from, to); });
+  row(`${L().surah} ${sName(S[s - 1])}`, L().ayatCount(num(S[s - 1].n)), () => { closePops(); recite(sf, st2); });
+  const open = el("button", "row"), ox = el("span", "", L().choose); open.innerHTML = ICON.more; open.append(ox); open.setAttribute("aria-expanded", "false"); m.append(open);
+  const pick = el("div", "pick"); pick.hidden = true; m.append(pick);
+  open.onclick = () => { const o = pick.hidden; pick.hidden = !o; open.setAttribute("aria-expanded", o); };
+  const sel = (label, opts, v) => { const l = el("label", "", label), x = el("select"); for (const [k, t] of opts) { const o = el("option", "", t); o.value = k; x.append(o); } x.value = v; l.htmlFor = x.id = "rc" + label.length + Math.random().toString(36).slice(2, 6); pick.append(l, x); return x; };
+  const su = sel(L().surah, S.map((q, i) => [i + 1, `${num(i + 1)}. ${sName(q)}`]), s);
+  let a1, a2; const ayat = () => { const n = S[su.value - 1].n, o = Array.from({ length: n }, (_, i) => [i + 1, num(i + 1)]); a1?.remove(); a2?.remove(); pick.querySelectorAll(".ay").forEach(e => e.remove()); a1 = sel(L().fromA, o, 1); a2 = sel(L().toA, o, n); [a1, a2].forEach(x => x.previousSibling.classList.add("ay")); a1.onchange = () => { if (+a2.value < +a1.value) a2.value = a1.value; }; a2.onchange = () => { if (+a2.value < +a1.value) a1.value = a2.value; }; pick.append(go); };
+  const go = el("button", "go", L().playSel); go.onclick = () => { closePops(); const base = S[su.value - 1].id; recite(base + +a1.value, base + +a2.value); };
+  su.onchange = ayat; ayat();
 }
 
 // ---- menu ------------------------------------------------------------------
@@ -604,11 +676,12 @@ function controls(m, here) { // switches and choices that redraw the menu page t
   };
   return { set, flip, pick };
 }
+const look_ = (p, d) => look(p, d); // the settings page has its own "look" button
 const sample = (theme, w, h) => { const c = el("canvas"), d = Math.min(devicePixelRatio || 1, 3); c.width = w * d; c.height = h * d; paintSample(c.getContext("2d"), theme, c.width, c.height); return c; };
 const VIEW = {
   settings(m) {
     const { pick } = controls(m, "settings");
-    const look = el("button", "row look"), t = el("span", "", L().look); t.append(el("small", "", L().lookSub)); look.append(sample(THEMES[st.set.paper], 40, 48), t); look.insertAdjacentHTML("beforeend", ICON.more); look.onclick = () => { unfolded = ""; view("look"); }; m.append(look);
+    const look = el("button", "row look"), t = el("span", "", L().look); t.append(el("small", "", L().lookSub)); look.append(sample(look_(st.set.paper), 40, 48), t); look.insertAdjacentHTML("beforeend", ICON.more); look.onclick = () => { unfolded = ""; view("look"); }; m.append(look);
     pick("trans", L().trans, [["sahih", L().trBy.sahih], ["hilali", L().trBy.hilali], ["none", L().trNone]], L().transNote);
     pick("lang", L().tongue, [["en", "English"], ["ar", "العربية"]]);
     const row = (t, sub, fn, to = m) => { const b = el("button", "row"), s = el("span", "", t); if (sub) s.append(el("small", "", sub)); b.append(s); if (fn) b.onclick = fn; to.append(b); };
@@ -621,7 +694,9 @@ const VIEW = {
   look(m) {
     const { set, flip, pick } = controls(m, "look");
     const g = el("div", "papers"); g.setAttribute("role", "group"); g.setAttribute("aria-label", L().paper); // each drawn with that paper's own colours
-    for (const k in THEMES) { const b = el("button"); b.append(sample(THEMES[k], 80, 96), el("span", "", L()[k])); b.setAttribute("aria-pressed", st.set.paper === k); b.onclick = () => { set("paper", k); $("#menu .papers [aria-pressed=true]")?.focus({ focusVisible: false }); }; g.append(b); } m.append(g);
+    for (const k in THEMES) { const b = el("button"); b.append(sample(look_(k), 80, 96), el("span", "", L()[k])); b.setAttribute("aria-pressed", st.set.paper === k); b.onclick = () => { set("paper", k); $("#menu .papers [aria-pressed=true]")?.focus({ focusVisible: false }); }; g.append(b); } m.append(g);
+    const dc = el("div", "decors"); dc.setAttribute("role", "group"); dc.setAttribute("aria-label", L().decor); dc.append(el("span", "", L().decor)); // the decoration's colour, beside any paper
+    for (const k in DECORS) { const b = el("button"), i = el("i"); i.style.background = DECORS[k].bar; b.append(i, el("span", "", L().decors[k])); b.setAttribute("aria-pressed", st.set.decor === k); b.onclick = () => set("decor", k); dc.append(b); } m.append(dc);
     flip("fit", L().border, "border", "close");
     pick("layout", L().layout, [["auto", L().auto], ["one", L().one], ["two", L().two]]);
     pick("turn", L().turn, [["paper", L().tPaper], ["slide", L().tSlide], ["none", L().tNone]], calm.matches ? L().calm : !gl.ok ? L().noGl : "");
@@ -658,8 +733,10 @@ async function saveAll() { // installed copy only: the service worker keeps what
 
 // ---- start -----------------------------------------------------------------
 function apply() {
-  speak(); theme = THEMES[st.set.paper]; const r = document.documentElement; r.classList.toggle("night", !!theme.dark);
+  speak(); setDecor(st.set.decor); theme = look(st.set.paper); const r = document.documentElement, D = DECORS[st.set.decor], n = theme.dark ? 1 : 0; r.classList.toggle("night", !!theme.dark);
   for (const k of ["paper", "tint", "desk", "desk2"]) r.style.setProperty("--" + k, theme[k]);
+  r.style.setProperty("--bar", D.bar); r.style.setProperty("--rim", D.rim); r.style.setProperty("--green", D.accent[n]); r.style.setProperty("--pin", D.pin[n]); r.style.setProperty("--ui", theme.paper);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", D.bar);
   measure(); flush(); return show();
 }
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => {
