@@ -9,7 +9,7 @@ const book = $("#book"), scroller = $("#scroll"), bar = $("#bar"), menu = $("#me
 // ---- saved state -----------------------------------------------------------
 const KEY = "mushaf.v1";
 // pins: the movable bookmarks, one per reading session. marks: saved ayat. lights: highlighted ayat.
-let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", cover: "off", buzz: "off", decor: "green", trans: "sahih", trOpen: "off", reciter: "husary" }, u: 0 };
+let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", buzz: "off", decor: "green", trans: "sahih", trOpen: "off", reciter: "husary" }, u: 0 };
 const RECITERS = { husary: "Husary_128kbps", husaryT: "Husary_Muallim_128kbps", basit: "Abdul_Basit_Murattal_192kbps", matroud: "Abdullah_Matroud_128kbps", hudhaify: "Hudhaify_128kbps", muaiqly: "MaherAlMuaiqly128kbps", ayyoub: "Muhammad_Ayyoub_128kbps", minshawi: "Minshawy_Murattal_128kbps", ghamdi: "Ghamadi_40kbps", shuraym: "Saood_ash-Shuraym_128kbps", basfar: "Abdullah_Basfar_192kbps", abbad: "Fares_Abbad_64kbps" }; // EveryAyah folders
 const SHADES = [["#23876a", "#5fcba3"], ["#c2402f", "#f2897a"], ["#2a6fc0", "#79b4f2"], ["#8a4a9c", "#cf94e0"], ["#c48a0e", "#f3c64e"], ["#c4487f", "#f297bf"], ["#d06a1c", "#f5a463"]]; // jade, madder red, lapis, plum, gold, rose, saffron: bright, and at home beside the green and gold
 const shade = c => (SHADES[c] || SHADES[0])[THEMES[st.set.paper].dark ? 1 : 0];
@@ -329,7 +329,7 @@ async function awake() {
 }
 document.addEventListener("visibilitychange", awake);
 async function board(opening) {
-  if (turning) return; if (opening && !st.seen) { st.seen = true; save(); } full(opening); const hold = turning = { t: 0 };
+  if (turning) return; if (opening) st.seen = true; st.shut = !opening; save(); full(opening); const hold = turning = { t: 0 };
   let cs; try { cs = await Promise.all(faces(cur).map(sheet)); } catch { turning = null; return say(L().noPage, 4000); }
   if (turning !== hold) return; hide();
   if (still()) { turning = null; closed = !opening, awake(); scroller.scrollTop = 0; return show(); }
@@ -341,11 +341,11 @@ async function board(opening) {
     if (atBack) { // the last leaf and its board swing over to the right, and the book settles face down
       const k = opening ? 1 - t : t, e = k * k * (3 - 2 * k), mix = (a, b) => a + (b - a) * e, C = G.c, w = mix(G.w, C.w), h = mix(G.h, C.h), y = mix(G.y, C.y), hx = mix(home, C.x), up = y + y0 * (1 - e); gl.begin();
       const o = { stiff: true, grab: 0 }, tip = gl.leaf(0, 0, hx, 0, w, h, k, { ...o, measure: true }), sh = { tip, hinge: hx, lift: k > .995 ? 0 : Math.sin(Math.PI * Math.max(0, k - .12)) };
-      gl.flat(opp, hx, up, w, h, sh); gl.leaf(two ? cs[1] : cs[0], cv, hx, up, w, h, k, o); return;
+      const n = G.full ? 0 : 3.4 * (1 - e); gl.flat(opp, hx, up + n, w - n, h - 2 * n, sh); gl.leaf(two ? cs[1] : cs[0], cv, hx, up, w, h, k, o); return; // the page waits just inside the board's rounded corners
     }
     const k = opening ? t : 1 - t, e = k * k * (3 - 2 * k), mix = (a, b) => a + (b - a) * e, C = G.c, w = mix(C.w, G.w), h = mix(C.h, G.h), y = mix(C.y, G.y), hx = mix(C.x + C.w, home); gl.begin(); // the book grows to reading size as it opens
     const o = { stiff: true, grab: 0 }, tip = gl.leaf(0, 0, hx, 0, w, h, k, { ...o, measure: true }), sh = { tip, hinge: hx, lift: Math.sin(Math.PI * Math.min(1, k + .12)) * (k > .995 ? 0 : 1) };
-    gl.flat(two ? cs[1] : cs[0], hx - w, y + y0 * e, w, h, sh); gl.leaf(cv, two ? cs[0] : endpaper(), hx, y, w, h, k, o);
+    const n = G.full ? 0 : 3.4 * (1 - e); gl.flat(two ? cs[1] : cs[0], hx - w + n, y + y0 * e + n, w - n, h - 2 * n, sh); gl.leaf(cv, two ? cs[0] : endpaper(), hx, y, w, h, k, o); // the page waits just inside the board's rounded corners, so none of it shows past them
   } };
   arrive = () => { closed = !opening, awake(); };
   turning = T; T.draw(0); $("#gl").style.visibility = "visible"; book.style.visibility = "hidden";
@@ -431,9 +431,9 @@ function release(d) { // the page keeps the speed of the finger: a flick finishe
 function up(e) {
   const d = down; if (!d || e.pointerId !== d.id) return; down = null; clearTimeout(d.timer);
   if (d.held) { if (d.wide) ayahCard(d.from, d.to, e.clientX || d.px, e.clientY || d.y); return; }
-  if (d.drag) { d.end = true; if (d.T) release(d); else if (d.plain && !turning && e.type === "pointerup" && Math.abs(d.px - d.x) > 40) flip(d.drag); return; }
+  if (d.drag) { d.end = true; if (d.T) release(d); else if (d.plain && !turning && e.type === "pointerup" && Math.abs(d.px - d.x) > 40) closed ? open() : flip(d.drag); return; }
   if (e.type === "pointercancel" || d.moved || turning) return;
-  if (closed) return open(); if (d.hadPop) return; bar.classList.contains("on") ? hide() : reveal();
+  if (d.hadPop) return; bar.classList.contains("on") ? hide() : reveal(); // on the cover too: a tap shows the bars, a swipe opens the book
 }
 addEventListener("pointerup", up); addEventListener("pointercancel", up);
 scroller.addEventListener("touchmove", e => { if (down && down.held) e.preventDefault(); }, { passive: false }); // choosing ayat, not scrolling
@@ -794,7 +794,7 @@ const VIEW = {
     const card = el("div", "card"), row = (icon, t, sub, fn, to = card, more) => { const b = el("button", "row"), s = el("span", "", t); if (sub) s.append(el("small", "", sub)); b.innerHTML = icon; b.append(s); if (more) b.insertAdjacentHTML("beforeend", ICON.more); if (fn) b.onclick = fn; to.append(b); };
     if (navigator.serviceWorker?.controller) row(ICON.down, L().offline, L().offlineSub, saveAll);
     if (onApple) row(ICON.plus2, L().addApp, "", () => view("addApp"), card, true);
-    const cv = el("button", "row"), ci = el("i", "switch"); cv.innerHTML = ICON.exit; cv.append(el("span", "", L().coverOn), ci); cv.setAttribute("role", "switch"); cv.setAttribute("aria-checked", st.set.cover === "on"); cv.onclick = () => { st.set.cover = st.set.cover === "on" ? "off" : "on"; save(); cv.setAttribute("aria-checked", st.set.cover === "on"); }; card.append(cv); row(ICON.info, L().about, "", () => view("about"), card, true);
+    row(ICON.exit, L().shut, "", () => { shutMenu(); hide(); shut(); }); row(ICON.info, L().about, "", () => view("about"), card, true);
     if (self.claude) { const w = el("claude-share"); w.hidden = true; card.append(w); row(ICON.share, L().share, "", null, w); } else row(ICON.share, L().share, "", shareApp);
     m.append(card);
   },
@@ -861,7 +861,7 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
   landed(); closePops(); measure(); flush(); scroller.scrollTop = 0; show();
 }, 160); });
 try { await Promise.race([document.fonts.load("40px Hafs", "ٱلۡقُرۡءَانُ"), new Promise(r => setTimeout(r, 4000))]); } catch {}
-if (st.seen && st.set.cover !== "on") { closed = false; awake(); } // after the first visit the mushaf opens straight to the page, unless the cover is asked for
+if (st.seen && !st.shut) { closed = false; awake(); } // the mushaf opens where it was left; only if it was closed, or on the very first visit, does it start on the cover
 apply(); [cur, cur + step()].filter(p => p <= LAST).flatMap(faces).forEach(p => sheet(p).then(c => gl.ok && gl.tex(c)).catch(() => {})); // ready under the cover
 scroller.focus({ preventScroll: true });
 
