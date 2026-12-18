@@ -9,17 +9,17 @@ const book = $("#book"), scroller = $("#scroll"), bar = $("#bar"), menu = $("#me
 // ---- saved state -----------------------------------------------------------
 const KEY = "mushaf.v1";
 // pins: the movable bookmarks, one per reading session. marks: saved ayat. lights: highlighted ayat.
-let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off" }, u: 0 };
-const SHADES = [["#2f6b5e", "#7fb3a2"], ["#9a3b2c", "#d98a70"], ["#35608c", "#86aed6"], ["#7a4a86", "#bb98c9"], ["#66701d", "#aab866"], ["#a8446b", "#dd8fae"], ["#55504a", "#b9b0a0"]];
+let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", trans: "sahih", trOpen: "off" }, u: 0 };
+const SHADES = [["#23876a", "#5fcba3"], ["#c2402f", "#f2897a"], ["#2a6fc0", "#79b4f2"], ["#8a4a9c", "#cf94e0"], ["#c48a0e", "#f3c64e"], ["#c4487f", "#f297bf"], ["#d06a1c", "#f5a463"]]; // jade, madder red, lapis, plum, gold, rose, saffron: bright, and at home beside the green and gold
 const shade = c => (SHADES[c] || SHADES[0])[THEMES[st.set.paper].dark ? 1 : 0];
-const LIGHTS = [["255,205,40,.34", "255,214,90,.26"], ["120,195,90,.3", "140,215,120,.24"], ["90,170,225,.29", "110,185,240,.26"], ["240,130,160,.3", "245,145,175,.27"], ["165,130,220,.28", "185,155,240,.28"]]; // on light paper, on dark paper
+const LIGHTS = [["255,200,30,.4", "255,206,70,.34"], ["80,190,130,.33", "110,215,155,.3"], ["70,160,240,.32", "110,185,250,.32"], ["245,105,135,.32", "250,130,160,.32"], ["160,110,235,.3", "185,145,250,.33"]]; // on light paper, on dark paper
 const light = (c, swatch) => { const v = LIGHTS[c][THEMES[st.set.paper].dark ? 1 : 0].split(","); if (swatch) v[3] = v[3] * 2.2; return `rgba(${v})`; };
 function carryPin(o) { // the single pin of earlier versions becomes the first bookmark
   st.pins = Array.isArray(st.pins) ? st.pins.filter(k => k && k.s && k.a) : [];
   if (o && o.pin && !Array.isArray(o.pins)) st.pins = [{ id: 1, n: STR[o.set?.lang === "ar" ? "ar" : "en"].names[0], c: 0, s: o.pin.s, a: o.pin.a, p: o.pin.p }];
   delete st.pin;
 }
-const adopt = o => { if (o && typeof o === "object") st = { ...st, ...o, page: clamp(o.page | 0 || 1, 1, LAST), marks: Array.isArray(o.marks) ? o.marks : [], lights: Array.isArray(o.lights) ? o.lights.filter(k => k && k.s && k.a && LIGHTS[k.c]) : [], set: { ...st.set, ...(o.set || {}) } }; carryPin(o); if (!THEMES[st.set.paper]) st.set.paper = "ivory"; if (!STR[st.set.lang]) st.set.lang = "en"; if (st.set.fit === "full") st.set.fit = "border"; else if (st.set.fit !== "border") st.set.fit = "close"; };
+const adopt = o => { if (o && typeof o === "object") st = { ...st, ...o, page: clamp(o.page | 0 || 1, 1, LAST), marks: Array.isArray(o.marks) ? o.marks : [], lights: Array.isArray(o.lights) ? o.lights.filter(k => k && k.s && k.a && LIGHTS[k.c]) : [], set: { ...st.set, ...(o.set || {}) } }; carryPin(o); if (!THEMES[st.set.paper]) st.set.paper = "ivory"; if (!STR[st.set.lang]) st.set.lang = "en"; if (!["sahih", "hilali", "none"].includes(st.set.trans)) st.set.trans = "sahih"; if (st.set.fit === "full") st.set.fit = "border"; else if (st.set.fit !== "border") st.set.fit = "close"; };
 try { adopt(JSON.parse(localStorage.getItem(KEY))); } catch {}
 const L = () => STR[st.set.lang], isAr = () => st.set.lang === "ar";
 const num = n => isAr() ? String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]) : String(n); // numerals follow the language
@@ -57,7 +57,7 @@ const ayahName = (s, a) => isAr() ? `${S[s - 1].ar}، الآية ${num(a)}` : `$
 // ---- geometry --------------------------------------------------------------
 let G, theme, cur = st.page, closed = true, dpr = 1;
 // the part of the printed page that is shown, in page units
-const SOFT = [357, 674], SNUG = [482, 678]; // border trimmed at the sides; page with its empty outer edge trimmed
+const SOFT = [430, 674], SNUG = [482, 678]; // the whole border on a small screen (borderless gives larger script); page with its empty outer edge trimmed
 function crop(p) {
   if (G.bare) { const w = BARE[0] + (G.two ? 12 : 0); return p < 3 ? [82.5, 116, 345, 490] : [textCentre(p) - w / 2, 58, w, BARE[1]]; }
   if (G.close) return p < 3 ? [82.5, 116, 345, 490] : [textCentre(p) - SOFT[0] / 2, 26, ...SOFT];
@@ -115,18 +115,14 @@ async function sheet(p) { // a finished page image at the current size
     g.setTransform(view.s, 0, 0, view.s, view.x, view.y); const on = new Map(st.lights.map(k => [idOf(k.s, k.a), k.c]));
     LIGHTS.forEach((_, c) => { const set = d.a.filter(q => on.get(idOf(q[0], q[1])) === c); if (!set.length) return; g.beginPath(); set.forEach(q => trace(g, q[2])); g.fillStyle = light(c); g.fill(); });
   }
-  if (st.pins.length) { // bookmarks: a soft line in the bookmark's colour beneath each line of its ayah, also under the script
-    g.setTransform(view.s, 0, 0, view.s, view.x, view.y); g.save(); g.lineCap = "round"; g.lineWidth = 1.5; g.globalAlpha = T.dark ? .6 : .5; const seen = new Map(), mid = textCentre(p);
-    for (const k of st.pins) {
-      const q = d.a.find(q => q[0] === k.s && q[1] === k.a); if (!q) continue; const n = seen.get(q) || 0; seen.set(q, n + 1); g.strokeStyle = shade(k.c); g.beginPath();
-      for (const [x0, x1, y0] of linesOf(q[2], p)) { const y = Math.min(y0 - .6, 633.6) - n * 2.6; g.moveTo(Math.max(x0 + 2.5, mid - TEXT_HALF), y); g.lineTo(Math.min(x1 - 2.5, mid + TEXT_HALF), y); } g.stroke();
-    }
-    g.restore();
+  self.tagOf = null;
+  if (st.pins.length || st.marks.length) { // on the ayah's own marker: a bookmark colours its centre, a star gives it a gold edge; nothing else on the page
+    const inside = (x, y, f) => { let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if ((f[i + 1] > y) !== (f[j + 1] > y) && x < (f[j] - f[i]) * (y - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c; return c; };
+    const want = new Map(); for (const k of st.marks) want.set(idOf(k.s, k.a), { gold: T.dark ? "#d9b65a" : "#c39a2e" }); for (const k of st.pins) want.set(idOf(k.s, k.a), { ...want.get(idOf(k.s, k.a)), fill: (SHADES[k.c] || SHADES[0])[T.dark ? 0 : 1] });
+    const own = d.a.filter(q => want.has(idOf(q[0], q[1]))), memo = new Map();
+    self.tagOf = e => { const key = e.join(); if (memo.has(key)) return memo.get(key); const x = (e[0] + e[2]) / 2, y = (e[1] + e[3]) / 2; let r = null; for (const q of own) if (q[2].some(f => inside(x, y, f))) { r = want.get(idOf(q[0], q[1])); break; } if (!r) { let best = 1e9; for (const q of own) { const f = q[2][q[2].length - 1]; for (let i = 0; i < f.length; i += 2) { const dd = Math.hypot(f[i] - x, f[i + 1] - y); if (dd < best) { best = dd; if (dd < 12) r = want.get(idOf(q[0], q[1])); } } } } memo.set(key, r); return r; };
   }
   const inks = [T.ink, T.tint, T.paper]; G.bare || p < 3 ? paintBare(g, d, shared, view, inks, p, T.art) : paintSoft(g, d, shared, view, inks, p, T.art, G.close); // the two opening pages have no border
-  g.setTransform(view.s, 0, 0, view.s, view.x, view.y); // a star in the margin beside each saved ayah
-  const slim = G.bare || G.close, r = slim ? 3.4 : 6.4, gold = getComputedStyle(document.documentElement).getPropertyValue("--star"), x = !slim ? (p < 3 ? 385 : p % 2 ? 404 : 464) : p < 3 ? 372 : textCentre(p) + (G.bare ? TEXT_HALF + 3.4 : 173.6);
-  for (const y of new Set(st.marks.map(k => d.a.find(q => q[0] === k.s && q[1] === k.a)).filter(Boolean).map(q => Math.min(...q[2][0].filter((_, i) => i % 2))))) starShape(g, x, y + 3 + r, r, gold);
   c.page = p; sheets.set(p, c);
   while (sheets.size > (G.two ? 8 : 5)) { const k = sheets.keys().next().value; gl.drop(sheets.get(k)); sheets.delete(k); }
   return c;
@@ -304,11 +300,28 @@ function flip(dir) {
   return goTo(p);
 }
 // the cover
+// On Android, Android's own bars step aside while the book is open, and come back when it closes.
+// The phone only allows this straight after a tap, so a tap on the page asks again after they've been swiped back.
+const android = /Android/i.test(navigator.userAgent), de = document.documentElement;
+function full(on) {
+  if (!android || !de.requestFullscreen) return;
+  try { if (on && !document.fullscreenElement) de.requestFullscreen({ navigationUI: "hide" }).catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch {}
+}
+addEventListener("pointerup", () => { if (!closed && !turning) full(true); }, true);
+// The screen stays on while the book is open (if the setting allows), and may sleep again once it closes.
+// The phone drops the lock whenever the app is put away, so it is asked for again on coming back.
+let lock = null;
+async function awake() {
+  const want = !closed && st.set.awake === "on" && !document.hidden && "wakeLock" in navigator;
+  if (want && !lock) { try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); } catch { lock = null; } }
+  else if (!want && lock) { const l = lock; lock = null; l.release().catch(() => {}); }
+}
+document.addEventListener("visibilitychange", awake);
 async function board(opening) {
-  if (turning) return; const hold = turning = { t: 0 };
+  if (turning) return; full(opening); const hold = turning = { t: 0 };
   let cs; try { cs = await Promise.all(faces(cur).map(sheet)); } catch { turning = null; return say(L().noPage, 4000); }
   if (turning !== hold) return; hide();
-  if (still()) { turning = null; closed = !opening; scroller.scrollTop = 0; return show(); }
+  if (still()) { turning = null; closed = !opening, awake(); scroller.scrollTop = 0; return show(); }
   const { two } = G, atBack = side === "back"; let cv, opp;
   try { cv = await coverSheet(); if (atBack) opp = two ? cs[0] : await sheet(LAST - 1); } catch { turning = null; return say(L().noPage, 4000); }
   if (turning !== hold) return;
@@ -323,10 +336,10 @@ async function board(opening) {
     const o = { stiff: true, grab: 0 }, tip = gl.leaf(0, 0, hx, 0, w, h, k, { ...o, measure: true }), sh = { tip, hinge: hx, lift: Math.sin(Math.PI * Math.min(1, k + .12)) * (k > .995 ? 0 : 1) };
     gl.flat(two ? cs[1] : cs[0], hx - w, y + y0 * e, w, h, sh); gl.leaf(cv, two ? cs[0] : endpaper(), hx, y, w, h, k, o);
   } };
-  arrive = () => { closed = !opening; };
+  arrive = () => { closed = !opening, awake(); };
   turning = T; T.draw(0); $("#gl").style.visibility = "visible"; book.style.visibility = "hidden";
   if (!await run(T, 1, opening ? 1250 : 1000, ease)) { book.style.visibility = ""; return; }
-  arrive = null; closed = !opening; scroller.scrollTop = 0; await show(); book.style.visibility = "";
+  arrive = null; closed = !opening, awake(); scroller.scrollTop = 0; await show(); book.style.visibility = "";
   requestAnimationFrame(() => requestAnimationFrame(() => { if (turning === T) { $("#gl").style.visibility = "hidden"; turning = null; } }));
 }
 const open = () => { if (!turning && side === "back") cur = st.page = LAST; return board(true); };
@@ -378,7 +391,8 @@ addEventListener("keydown", e => {
 let focusAyah = null; // set when travelling to an ayah, so the bar names it
 function label() {
   const s = focusAyah && faces(cur).includes(focusAyah.p) ? S[focusAyah.s - 1] : surahShown(cur);
-  $("#surah .ar").textContent = s.ar; $("#surah .en").textContent = isAr() ? "" : s.en; $("#surah").setAttribute("aria-label", L().pickSurah(sName(s)));
+  const f = faces(cur).slice().sort((a, b) => a - b); $("#pg").textContent = f.map(num).join("–"); $("#pg").setAttribute("aria-label", L().goPage(f.map(num).join("–")));
+  const n = num(S.indexOf(s) + 1); $("#surah .ar").textContent = s.ar; const no = $("#surah .no"); no.textContent = n + "."; no.dir = isAr() ? "rtl" : "ltr"; $("#surah .en").textContent = isAr() ? "" : `${n}. ${s.en}`; // the number with a dot, in the same type as the name beside it $("#surah").setAttribute("aria-label", L().pickSurah(sName(s)));
   label.s = s;
   if (!scrubbing) track(cur);
 }
@@ -397,6 +411,7 @@ const place = (pop, btn) => { pop.style.top = bar.offsetHeight + "px"; pop.hidde
 function closePops() { let n = false; for (const p of [$("#list"), $("#pins"), $("#stars"), $("#ayah")]) if (!p.hidden) { p.hidden = true; n = true; } document.querySelectorAll("#bar [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false")); clearSel(); return n; }
 
 $("#surah").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#surah")); fillList("surah"); };
+$("#pg").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#pg")); fillList("page"); }; // the page number opens the same menu, at the pages
 function fillList(by) { // one menu, three ways to find a place
   const D = $("#list"), tabs = el("div", "tabs"), R = el("div", "rows"), here = label.s; D.textContent = ""; D.append(tabs, R); tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", L().goBy);
   for (const k of ["surah", "verse", "page"]) { const b = el("button", "", L()[k]); b.dataset.by = k; b.setAttribute("aria-pressed", k === by); b.onclick = () => { fillList(k); $(`#list [data-by="${k}"]`).focus({ focusVisible: false }); }; tabs.append(b); }
@@ -487,6 +502,25 @@ function setLight(from, to, c) { // c: a colour, or -1 for none
   if (c >= 0) for (let id = from; id <= to; id++) { const [s, a] = unId(id); st.lights.push({ s, a, c }); }
   closePops(); save(); refresh(); if (c < 0) say(L().unlit, 5000, () => { st.lights = was; save(); refresh(); });
 }
+const TR = { sahih: "tr-sahih.json", hilali: "tr-hilali.json" }, trData = {};
+function fitPop(pop) { const h = pop.offsetHeight, t = parseFloat(pop.style.top) || 10; if (t + h > G.H - 10) pop.style.top = Math.max(10, G.H - 10 - h) + "px"; }
+async function trans(box, from) { // the chosen English translation, exactly as published; a sideways swipe shows the next or previous ayah's, and the page stays put
+  const k = st.set.trans; trData[k] ||= fetch(TR[k]).then(r => r.ok ? r.json() : Promise.reject()).catch(() => { delete trData[k]; return null; });
+  const all = await trData[k]; if (!all || !box.isConnected) return; let at = from;
+  const show = dir => {
+    const t = all[at - 1], [text, notes] = Array.isArray(t) ? t : [t], [s, a] = unId(at), h = el("b", "at", ayahName(s, a)), q = el("p", "", text);
+    box.textContent = ""; h.hidden = at === from; q.lang = "en"; q.dir = "ltr"; box.append(h, q);
+    if (notes) { const n = el("details"), sm = el("summary", "", L().notes), b = el("p", "", notes); b.lang = "en"; b.dir = "ltr"; n.append(sm, b); n.ontoggle = () => fitPop(box.closest(".pop")); box.append(n); }
+    if (dir) box.animate([{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
+    fitPop(box.closest(".pop"));
+  };
+  const go = d => { const n = clamp(at + d, 1, S[S.length - 1].id + S[S.length - 1].n); if (n !== at) { at = n; show(d); } };
+  let sw = null; // like the pages: a swipe to the right goes on, to the left goes back
+  box.onpointerdown = e => { sw = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
+  box.onpointerup = box.onpointercancel = e => { if (!sw || e.pointerId !== sw.id) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.4) go(dx > 0 ? 1 : -1); };
+  box.tabIndex = 0; box.onkeydown = e => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); go((e.key === "ArrowRight") === (L().dir === "ltr") ? 1 : -1); } };
+  show(0);
+}
 async function ayahCard(from, to, cx, cy) {
   const box = await outlineAyat(from, to), pop = $("#ayah"); if (!box) return;
   const [s, a] = unId(from), [s2, a2] = unId(to), p = pageOf(from), one = from === to; pop.textContent = ""; pop.append(el("p", "", one ? ayahName(s, a) : s === s2 ? L().ayat(sName(S[s - 1]), num(s), num(a), num(a2)) : `${ayahName(s, a)} – ${ayahName(s2, a2)}`));
@@ -496,21 +530,33 @@ async function ayahCard(from, to, cx, cy) {
   const row = el("div", "lights"), lit = st.lights.filter(k => { const id = idOf(k.s, k.a); return id >= from && id <= to; }), all = lit.length === to - from + 1 && lit.every(k => k.c === lit[0].c) ? lit[0].c : -1; row.setAttribute("role", "group"); row.setAttribute("aria-label", L().light);
   LIGHTS.forEach((_, c) => { const b = el("button"), i = el("i"); i.style.background = light(c, true); b.append(i); b.setAttribute("aria-label", `${L().light}: ${L().lights[c]}`); b.setAttribute("aria-pressed", c === all); b.onclick = () => setLight(from, to, c === all ? -1 : c); row.append(b); });
   if (lit.length) { const b = el("button", "none"); b.innerHTML = ICON.x; b.setAttribute("aria-label", L().unlight); b.onclick = () => setLight(from, to, -1); row.append(b); }
-  pop.append(row);
-  if (one) ayahActs(pop, s, a, p, add, again);
+  if (one) ayahActs(pop, s, a, p, add, again, row, all); else pop.append(row);
   pop.hidden = false; const h = pop.offsetHeight, w = pop.offsetWidth, t = box.top - scroller.scrollTop, b = box.bottom - scroller.scrollTop;
   pop.style.left = clamp(cx - w / 2, 10, G.W - w - 10) + "px"; pop.style.top = (b + h + 14 < G.H ? b + 8 : t - h - 8 > 8 ? t - h - 8 : clamp(cy + 24, 10, G.H - h - 10)) + "px";
 }
-function ayahActs(pop, s, a, p, add, again) { // bookmarks and saving, for a single ayah
-  pop.append(el("hr"));
-  for (const k of st.pins) {
-    if (k.s === s && k.a === a) add(ICON.pin(k.c), L().takeOff(k.n), "", () => askDrop(pop, k, closePops));
-    else add(ICON.pin(k.c), L().moveTo(k.n), L().pinAt(ayahName(k.s, k.a), num(k.p)), () => { closePops(); const was = { s: k.s, a: k.a, p: k.p }; Object.assign(k, { s, a, p }); again(); say(L().moved(k.n), 5000, () => { Object.assign(k, was); again(); }); });
-  }
-  if (st.pins.length < SHADES.length) add(ICON.plus, st.pins.length ? L().newPin : L().place, "", () => namePin(pop, s, a, p));
-  pop.append(el("hr"));
+function ayahActs(pop, s, a, p, add, again, lights, lit) { // bookmark, save and highlight as three icons; the translation beneath
+  const bar = el("div", "tools"), panel = el("div", "fold"); panel.hidden = true; let shown = "";
+  const tool = (k, icon, label, fill) => {
+    const b = el("button"); b.innerHTML = icon; b.setAttribute("aria-label", label); bar.append(b); if (!fill) return b;
+    b.setAttribute("aria-expanded", false);
+    b.onclick = () => { const o = shown !== k; shown = o ? k : ""; bar.querySelectorAll("[aria-expanded]").forEach(x => x.setAttribute("aria-expanded", x === b && o)); panel.textContent = ""; panel.hidden = !o; if (o) fill(panel); fitPop(pop); };
+    return b;
+  };
+  const mine = st.pins.find(k => k.s === s && k.a === a), moveOne = k => () => { closePops(); const was = { s: k.s, a: k.a, p: k.p }; Object.assign(k, { s, a, p }); again(); say(L().moved(k.n), 5000, () => { Object.assign(k, was); again(); }); };
+  tool("pin", mine ? ICON.pin(mine.c) : ICON.pinLine, L().pinHead, w => {
+    const sub = (icon, text, small, fn) => { const b = el("button", "act"), t = el("span", "", text); b.innerHTML = icon; if (small) t.append(el("small", "", small)); b.append(t); b.onclick = fn; w.append(b); };
+    for (const k of st.pins) k === mine ? sub(ICON.pin(k.c), L().takeOff(k.n), "", () => askDrop(pop, k, closePops)) : sub(ICON.pin(k.c), L().moveTo(k.n), L().pinAt(ayahName(k.s, k.a), num(k.p)), moveOne(k));
+    if (st.pins.length < SHADES.length) sub(ICON.plus, st.pins.length ? L().newPin : L().place, "", () => namePin(pop, s, a, p));
+  });
   const marked = st.marks.findIndex(m => m.s === s && m.a === a);
-  add(marked < 0 ? ICON.star : ICON.starOn, marked < 0 ? L().star : L().unstar, "", () => { closePops(); marked < 0 ? st.marks.unshift({ s, a, p, t: Date.now() }) : st.marks.splice(marked, 1); again(); say(marked < 0 ? L().starred : L().unstarred); });
+  tool("star", marked < 0 ? ICON.star : ICON.starOn, marked < 0 ? L().star : L().unstar).onclick = () => { closePops(); marked < 0 ? st.marks.unshift({ s, a, p, t: Date.now() }) : st.marks.splice(marked, 1); again(); say(marked < 0 ? L().starred : L().unstarred); };
+  tool("light", ICON.marker(lit >= 0 ? light(lit, true) : "none"), L().light, w => w.append(lights));
+  pop.append(bar, panel);
+  if (st.set.trans !== "none") {
+    pop.append(el("hr")); const b = add(ICON.book, L().trShow, "", () => { const o = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", o); w.hidden = !o; w.textContent = ""; if (o) fill(); st.set.trOpen = o ? "on" : "off"; save(); fitPop(pop); }), w = el("div", "fold"), open = st.set.trOpen === "on";
+    const fill = () => { const t = el("div", "tr"); w.append(t); trans(t, idOf(s, a)); };
+    b.classList.add("opens"); b.insertAdjacentHTML("beforeend", ICON.more); b.setAttribute("aria-expanded", open); w.hidden = !open; b.after(w); if (open) fill();
+  }
 }
 function askDrop(pop, k, keep) { // asked in the same menu, so a slip of the finger costs nothing
   const d = el("div", "ask"), q = el("p", "", L().sure(k.n)), r = el("div"), no = el("button", "", L().keep), yes = el("button", "yes", L().remove); no.onclick = keep; yes.onclick = () => { closePops(); dropPin(k); };
@@ -537,6 +583,9 @@ const ICON = {
   edit: '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M12.2 2.6l3.2 3.2L6 15.2l-4 .8.8-4z"/></svg>',
   back: '<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2L2 10l8 8"/></svg>',
   more: '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l6 6-6 6"/></svg>',
+  pinLine: '<svg width="20" height="22" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 1.5h11V20L10 15.4 4.5 20z"/></svg>',
+  marker: c => `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M3 19.5h8" stroke-linecap="round" stroke="${c === "none" ? "currentColor" : c}" stroke-width="${c === "none" ? 1.5 : 3.2}"/><path d="M14.6 2.8l4.6 4.6-8.4 8.4H6.2v-4.6z"/><path d="M12.4 5l4.6 4.6"/><path d="M6.2 15.8l-1.8 1.8" stroke-linecap="round"/></svg>`,
+  book: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.6C8.2 3.4 5.6 3 2.5 3.3v12.2c3.1-.3 5.7.1 7.5 1.3 1.8-1.2 4.4-1.6 7.5-1.3V3.3C14.4 3 11.8 3.4 10 4.6zM10 4.6v12.2"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>',
 };
 function refresh() { flush(); if (!closed) show(); }
@@ -546,19 +595,21 @@ let sayT; function say(t, ms = 1800, undo) {
 }
 
 // ---- menu ------------------------------------------------------------------
+function controls(m, here) { // switches and choices that redraw the menu page they sit on
+  const set = (k, v) => { st.set[k] = v; save(); apply(); awake(); view(here); if (k === "sound" && v === "on") sound.play(); $(`#menu [data-o="${k}"]`)?.focus({ focusVisible: false }); };
+  const flip = (k, label, on, off) => { const b = el("button", "row"), i = el("i", "switch"); b.append(el("span", "", label), i); b.dataset.o = k; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", st.set[k] === on); b.onclick = () => set(k, st.set[k] === on ? off : on); m.append(b); };
+  const pick = (k, label, opts, note) => { // a row that shows its choice, and opens to change it
+    const open = unfolded === k, b = el("button", "row"), now = el("em", "", opts.find(o => o[0] === st.set[k])[1]); b.append(el("span", "", label), now); b.insertAdjacentHTML("beforeend", ICON.more); b.dataset.o = k; b.setAttribute("aria-expanded", open); b.onclick = () => { unfolded = open ? "" : k; view(here); $(`#menu [data-o="${k}"]`)?.focus({ focusVisible: false }); }; m.append(b); if (!open) return;
+    const w = el("div", "seg"); w.setAttribute("role", "group"); w.setAttribute("aria-label", label); for (const [v, t] of opts) { const o = el("button", "", t); if (k === "lang") o.lang = v; o.dataset.v = v; o.setAttribute("aria-pressed", st.set[k] === v); o.onclick = () => set(k, v); w.append(o); } m.append(w); if (note) m.append(el("p", "hint", note));
+  };
+  return { set, flip, pick };
+}
+const sample = (theme, w, h) => { const c = el("canvas"), d = Math.min(devicePixelRatio || 1, 3); c.width = w * d; c.height = h * d; paintSample(c.getContext("2d"), theme, c.width, c.height); return c; };
 const VIEW = {
   settings(m) {
-    const set = (k, v) => { st.set[k] = v; save(); apply(); view("settings"); if (k === "sound" && v === "on") sound.play(); $(`#menu [data-o="${k}"]`)?.focus({ focusVisible: false }); };
-    const g = el("div", "papers"); g.setAttribute("role", "group"); g.setAttribute("aria-label", L().paper); // each drawn with that paper's own colours
-    for (const k in THEMES) { const b = el("button"), c = el("canvas"), d = Math.min(devicePixelRatio || 1, 3); c.width = 80 * d; c.height = 96 * d; paintSample(c.getContext("2d"), THEMES[k], c.width, c.height); b.append(c, el("span", "", L()[k])); b.setAttribute("aria-pressed", st.set.paper === k); b.onclick = () => { set("paper", k); $("#menu .papers [aria-pressed=true]")?.focus({ focusVisible: false }); }; g.append(b); } m.append(g);
-    const flip = (k, label, on, off) => { const b = el("button", "row"), i = el("i", "switch"); b.append(el("span", "", label), i); b.dataset.o = k; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", st.set[k] === on); b.onclick = () => set(k, st.set[k] === on ? off : on); m.append(b); };
-    const pick = (k, label, opts, note) => { // a row that shows its choice, and opens to change it
-      const open = unfolded === k, b = el("button", "row"), now = el("em", "", opts.find(o => o[0] === st.set[k])[1]); b.append(el("span", "", label), now); b.insertAdjacentHTML("beforeend", ICON.more); b.dataset.o = k; b.setAttribute("aria-expanded", open); b.onclick = () => { unfolded = open ? "" : k; view("settings"); $(`#menu [data-o="${k}"]`)?.focus({ focusVisible: false }); }; m.append(b); if (!open) return;
-      const w = el("div", "seg"); w.setAttribute("role", "group"); w.setAttribute("aria-label", label); for (const [v, t] of opts) { const o = el("button", "", t); if (k === "lang") o.lang = v; o.dataset.v = v; o.setAttribute("aria-pressed", st.set[k] === v); o.onclick = () => set(k, v); w.append(o); } m.append(w); if (note) m.append(el("p", "hint", note));
-    };
-    flip("fit", L().border, "border", "close"); flip("sound", L().sound, "on", "off");
-    pick("turn", L().turn, [["paper", L().tPaper], ["slide", L().tSlide], ["none", L().tNone]], calm.matches ? L().calm : !gl.ok ? L().noGl : "");
-    pick("layout", L().layout, [["auto", L().auto], ["one", L().one], ["two", L().two]]);
+    const { pick } = controls(m, "settings");
+    const look = el("button", "row look"), t = el("span", "", L().look); t.append(el("small", "", L().lookSub)); look.append(sample(THEMES[st.set.paper], 40, 48), t); look.insertAdjacentHTML("beforeend", ICON.more); look.onclick = () => { unfolded = ""; view("look"); }; m.append(look);
+    pick("trans", L().trans, [["sahih", L().trBy.sahih], ["hilali", L().trBy.hilali], ["none", L().trNone]], L().transNote);
     pick("lang", L().tongue, [["en", "English"], ["ar", "العربية"]]);
     const row = (t, sub, fn, to = m) => { const b = el("button", "row"), s = el("span", "", t); if (sub) s.append(el("small", "", sub)); b.append(s); if (fn) b.onclick = fn; to.append(b); };
     if (navigator.serviceWorker?.controller) row(L().offline, L().offlineSub, saveAll);
@@ -566,6 +617,16 @@ const VIEW = {
     m.lastChild.style.border = 0; m.append(el("hr"));
     row(L().shut, "", () => { shutMenu(); hide(); shut(); }); row(L().about, "", () => view("about"));
     if (self.claude) { const w = el("claude-share"); w.hidden = true; m.append(w); row(L().share, "", null, w); } else row(L().share, "", shareApp);
+  },
+  look(m) {
+    const { set, flip, pick } = controls(m, "look");
+    const g = el("div", "papers"); g.setAttribute("role", "group"); g.setAttribute("aria-label", L().paper); // each drawn with that paper's own colours
+    for (const k in THEMES) { const b = el("button"); b.append(sample(THEMES[k], 80, 96), el("span", "", L()[k])); b.setAttribute("aria-pressed", st.set.paper === k); b.onclick = () => { set("paper", k); $("#menu .papers [aria-pressed=true]")?.focus({ focusVisible: false }); }; g.append(b); } m.append(g);
+    flip("fit", L().border, "border", "close");
+    pick("layout", L().layout, [["auto", L().auto], ["one", L().one], ["two", L().two]]);
+    pick("turn", L().turn, [["paper", L().tPaper], ["slide", L().tSlide], ["none", L().tNone]], calm.matches ? L().calm : !gl.ok ? L().noGl : "");
+    flip("sound", L().sound, "on", "off"); flip("awake", L().awake, "on", "off");
+    m.lastChild.style.border = 0;
   },
   addApp(m) { const d = el("div", "about"), o = el("ol"); d.append(el("p", "", L().addWhy), o); for (const t of L().addSteps) o.append(el("li", "", t)); d.append(el("p", "", L().addMissing)); m.append(d); },
   about(m) { const d = el("div", "about"); d.innerHTML = L().aboutText; m.append(d); },
@@ -576,7 +637,7 @@ async function shareApp() { // the device's own share sheet, or a copied link
   try { await navigator.clipboard.writeText(url); shutMenu(); say(L().copied); } catch { say(url, 8000); }
 }
 let unfolded = ""; // the settings row lying open
-const TITLE = { settings: "settings", addApp: "addApp", about: "about" };
+const TITLE = { settings: "settings", look: "look", addApp: "addApp", about: "about" };
 const onApple = !self.claude && !navigator.standalone && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)); // Safari never offers to install, so the menu explains how
 
 function view(v) {

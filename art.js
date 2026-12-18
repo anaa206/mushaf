@@ -284,7 +284,7 @@ function ayahMark(g, it, shared, A) {
   }
   shape.closePath();
   g.save(); const hole = new Path2D(); hole.rect(-14, -16, 28, 32); hole.arc(0, 0, 7.1, 0, TAU, true); g.clip(hole, "evenodd"); // the centre keeps its pale green
-  g.fillStyle = A.deep; g.fill(shape); g.strokeStyle = A.gold; g.lineWidth = .42; g.stroke(shape);
+  const tag = self.tagOf?.(e); if (tag?.gold) { g.strokeStyle = tag.gold; g.lineWidth = 2.6; g.stroke(shape); } g.fillStyle = A.deep; g.fill(shape); g.strokeStyle = A.gold; g.lineWidth = .42; g.stroke(shape);
   for (const u of [-1, 1]) {
     const a = u * U, b = u * 7.75; g.fillStyle = A.leaf; for (const f of [-1, 1]) petal(g, f * .9, b + u * .3, a - f * u * 1.2, 3.2, .5);
     g.fillStyle = A.petal; for (const f of [-1, 1]) petal(g, f * .2, b, a - f * u * .66, 2.5, .72); petal(g, 0, b - u * .1, a, 3.2, .85); g.fillStyle = A.core; petal(g, 0, b, a, 1.8, .42);
@@ -300,7 +300,7 @@ async function paintSample(g, T, w, h) {
 function paintBody(g, P, shared, view, col, page, A) { // the script, its ayah markers and any surah banner
   const base = () => g.setTransform(view.s, 0, 0, view.s, view.x, view.y); g.imageSmoothingQuality = "high";
   if (page < 3) { base(); const i = pict("opening", A); if (i) plate(g, "opening", i, OPEN.x, OPEN.y, OPEN.w, A), g.drawImage(i, OPEN.x, OPEN.y, OPEN.w, OPEN.w * i.height / i.width); }
-  base(); g.fillStyle = A.plate; for (const [k, , , , e] of P.body) if (k === 1 && e && e[2] - e[0] <= 300 && e[2] - e[0] > 13) { const z = (e[2] - e[0]) / 17.2; g.beginPath(); g.arc((e[0] + e[2]) / 2, (e[1] + e[3]) / 2 + .55 * z, 7.25 * z, 0, TAU); g.fill(); } // pale green inside each ayah circle, laid down before the script
+  base(); for (const [k, , , , e] of P.body) if (k === 1 && e && e[2] - e[0] <= 300 && e[2] - e[0] > 13) { const z = (e[2] - e[0]) / 17.2; g.fillStyle = self.tagOf?.(e)?.fill || A.plate; g.beginPath(); g.arc((e[0] + e[2]) / 2, (e[1] + e[3]) / 2 + .55 * z, 7.25 * z, 0, TAU); g.fill(); } // pale green inside each ayah circle, laid down before the script
   for (const it of P.body) {
     const [k, eo, m, d, b] = it, wide = k === 1 && b && b[2] - b[0] > 300; base();
     if (k === 1 && !wide) { if (b[2] - b[0] > 13) ayahMark(g, it, shared, A); continue; } // the files hold a few spare scraps under the numbers: no marker for those
