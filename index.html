@@ -126,7 +126,7 @@ html[lang=ar] #ayah .opens[aria-expanded=true] svg:last-child{transform:rotate(9
 #recite .pick label{color:var(--quiet);font-size:15px}
 #recite select{font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:1px solid var(--soft);padding:8px 6px;min-width:0;width:100%}
 #recite .go{grid-column:1/-1;background:var(--green);color:var(--on);min-height:44px;font-weight:500}
-#audio{display:flex;align-items:center;gap:6px;max-width:900px;margin:0 auto;padding:6px 0 2px}
+#audio{display:flex;align-items:center;gap:6px;max-width:900px;margin:0 auto;padding:6px 0 4px}
 #audio[hidden]{display:none}
 #audio button{min-width:44px;height:44px;display:grid;place-items:center;color:var(--ink)}
 #audio{gap:2px}
@@ -141,7 +141,7 @@ html[lang=ar] #ayah .opens[aria-expanded=true] svg:last-child{transform:rotate(9
 @media(max-width:380px){#audio{flex-wrap:wrap;justify-content:space-between}#audio .now{order:-1;flex-basis:100%;padding:4px 10px 0}} /* small phones: the name gets a line of its own */
 #audio .rate{font-size:16px;font-weight:500;padding:0 6px}
 #audio [aria-pressed=true]{color:var(--green)}
-#bar.on~#scrub.playing~#say{bottom:calc(env(safe-area-inset-bottom) + 136px)}
+#bar.on~#scrub.playing~#say{bottom:calc(env(safe-area-inset-bottom) + 84px)}
 #ayah .tools{display:flex;gap:6px;padding:2px 4px}
 #ayah .tools button{width:48px;height:44px;display:grid;place-items:center;color:var(--ink)}
 #ayah .tools [aria-expanded=true]{background:var(--hover);box-shadow:inset 0 -2px 0 var(--green)}
@@ -219,12 +219,12 @@ legend{padding:0;margin-bottom:8px;font-size:18px}
 #say.on{opacity:1}
 #say.on:has(button){pointer-events:auto;display:flex;align-items:center;padding-block:0}
 #say button{min-height:44px;margin-inline:14px -8px;padding:0 8px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
-#bar.on~#say{bottom:calc(env(safe-area-inset-bottom) + 84px)}
+
 
 /* quick travel through the pages; page 1 is at the right, as in the book */
 #scrub{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:4px max(18px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 6px) max(18px,env(safe-area-inset-left));background:var(--ui);box-shadow:0 -1px 0 var(--soft),0 -10px 30px -14px rgba(18,34,25,.5);transform:translateY(105%);opacity:0;visibility:hidden;transition:transform .38s cubic-bezier(.2,.7,.2,1),opacity .3s,visibility 0s .38s}
-#bar.on~#scrub{transform:none;opacity:1;visibility:visible;transition:transform .38s cubic-bezier(.2,.7,.2,1),opacity .3s}
-#scrub input{display:block;width:100%;max-width:900px;margin:0 auto;height:44px;padding:0;-webkit-appearance:none;appearance:none;background:none;cursor:pointer;touch-action:none}
+#bar.on~#scrub.playing{transform:none;opacity:1;visibility:visible;transition:transform .38s cubic-bezier(.2,.7,.2,1),opacity .3s}
+#scrub input{display:none;width:100%;max-width:900px;margin:0 auto;height:44px;padding:0;-webkit-appearance:none;appearance:none;background:none;cursor:pointer;touch-action:none}
 #scrub input::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to left,var(--green) var(--f,0%),color-mix(in srgb,var(--green) 28%,transparent) var(--f,0%))}
 #scrub input::-moz-range-track{height:3px;background:linear-gradient(to left,var(--green) var(--f,0%),color-mix(in srgb,var(--green) 28%,transparent) var(--f,0%))}
 #scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8.5px;border-radius:50%;background:var(--green);border:3px solid var(--ui);box-shadow:0 0 0 1px var(--green)}
