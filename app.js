@@ -359,7 +359,7 @@ const shut = () => { if (turning) return; side = "front"; return board(false); }
 // ---- touch -----------------------------------------------------------------
 // ---- pinch to zoom: two fingers enlarge the page; while enlarged one finger moves it, and a double tap brings it back
 const Z = { s: 1, x: 0, y: 0, k: 1, end: 0 }, fingers = new Map(); let pinch = null, pan = null, lastTap = 0;
-const calmHands = () => fingers.size < 2 && !pinch && Z.s === 1 && performance.now() - Z.end > 600; // no ayah menu while zoomed in or just after a pinch
+const calmHands = () => fingers.size < 2 && !pinch && performance.now() - Z.end > 600; // no ayah menu during or just after a pinch
 function zoomTo(s, x, y) {
   const bw = book.offsetWidth, bh = book.offsetHeight; Z.s = clamp(s, 1, 4);
   if (Z.s < 1.02) { Z.s = 1; Z.x = Z.y = 0; } else { Z.x = clamp(x, bw - bw * Z.s, 0); Z.y = clamp(y, bh - bh * Z.s, 0); }
@@ -377,24 +377,29 @@ scroller.addEventListener("pointerdown", e => {
   if (e.pointerType === "mouse") { if (Z.s > 1 && e.button === 0) { pan = { x: e.clientX, y: e.clientY, ox: Z.x, oy: Z.y, moved: false, id: e.pointerId }; scroller.classList.add("grabbing"); e.stopImmediatePropagation(); } return; } // a mouse drags the enlarged page
   fingers.set(e.pointerId, at(e));
   if (fingers.size === 2 && !turning) { // a second finger: whatever the first began becomes a pinch
-    if (down) { clearTimeout(down.timer); down = null; } if (!$("#ayah").hidden) closePops(); clearSel(true); pan = null;
+    if (down) { clearTimeout(down.timer); down = null; } if (!$("#ayah").hidden) closePops(); clearSel(true); if (pan) clearTimeout(pan.timer); pan = null;
     const [a, b] = [...fingers.values()], m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: Z.s, px: (m.x - Z.x) / Z.s, py: (m.y - Z.y) / Z.s };
     e.stopImmediatePropagation(); return;
   }
-  if (fingers.size === 1 && Z.s > 1) { pan = { x: e.clientX, y: e.clientY, ox: Z.x, oy: Z.y, moved: false, id: e.pointerId, t: performance.now() }; e.stopImmediatePropagation(); }
+  if (fingers.size === 1 && Z.s > 1) { // zoomed in: one finger moves the view, or held still it opens the ayah menu
+    const P = pan = { x: e.clientX, y: e.clientY, ox: Z.x, oy: Z.y, moved: false, id: e.pointerId, t: performance.now() }; e.stopImmediatePropagation(); closePops();
+    P.timer = setTimeout(() => { if (pan !== P || P.moved || !calmHands() || closed || turning) return; pan = null;
+      const sx = P.x, sy = P.y, st0 = scroller.scrollTop, d = { x: (sx - Z.x) / Z.s, y: (sy + st0 - Z.y) / Z.s - st0, sx, sy, id: P.id, held: true, zoomed: true, t: P.t, px: sx }; down = d; hold(d); }, 460);
+  }
 }, true);
 addEventListener("pointermove", e => {
   if (pan && e.pointerId === pan.id && !fingers.has(e.pointerId)) { const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (Math.hypot(dx, dy) > 4) pan.moved = true; zoomTo(Z.s, pan.ox + dx, pan.oy + dy); e.stopImmediatePropagation(); return; }
   if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, at(e));
   if (pinch && fingers.size >= 2) { const [a, b] = [...fingers.values()], m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, r = Math.hypot(a.x - b.x, a.y - b.y) / pinch.d; if (Math.abs(r - 1) > .08) pinch.grow = true; const s = pinch.grow ? pinch.s * r : pinch.s; /* fingers moving together move the view; only spreading them resizes it */ zoomTo(s, m.x - pinch.px * clamp(s, 1, 4), m.y - pinch.py * clamp(s, 1, 4)); e.stopImmediatePropagation(); return; }
-  if (pan && e.pointerId === pan.id) { const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (Math.hypot(dx, dy) > 10) pan.moved = true; zoomTo(Z.s, pan.ox + dx, pan.oy + dy); e.stopImmediatePropagation(); }
+  if (down && down.zoomed && e.pointerId === down.id) { e.stopImmediatePropagation(); return; }
+  if (pan && e.pointerId === pan.id) { const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (Math.hypot(dx, dy) > 10) { pan.moved = true; clearTimeout(pan.timer); } zoomTo(Z.s, pan.ox + dx, pan.oy + dy); e.stopImmediatePropagation(); }
 }, true);
 const lift = e => {
   if (pan && e.pointerId === pan.id && e.pointerType === "mouse") { scroller.classList.remove("grabbing"); e.stopImmediatePropagation(); const tap = !pan.moved; pan = null; if (tap) { const now = performance.now(); if (now - lastTap < 320) { lastTap = 0; zoomTo(1); unzoom(); return show(); } lastTap = now; } return; }
   if (!fingers.has(e.pointerId)) return; fingers.delete(e.pointerId);
   if (pinch) { e.stopImmediatePropagation(); if (fingers.size < 2) { pinch = null; Z.end = performance.now(); if (Z.s > 1) sharpen(); const [r] = [...fingers.entries()]; if (r && Z.s > 1) { const v = r[1]; pan = { x: v.x, y: v.y - scroller.scrollTop, ox: Z.x, oy: Z.y, moved: true, id: r[0] }; } } return; }
   if (pan && e.pointerId === pan.id) {
-    e.stopImmediatePropagation(); const tap = !pan.moved && performance.now() - (pan.t || 0) < 250; pan = null; if (!tap || e.type === "pointercancel") return;
+    e.stopImmediatePropagation(); clearTimeout(pan.timer); const tap = !pan.moved && performance.now() - (pan.t || 0) < 250; pan = null; if (!tap || e.type === "pointercancel") return;
     const now = performance.now(); if (now - lastTap < 320) { lastTap = 0; zoomTo(1); unzoom(); return show(); } lastTap = now; // a double tap: back to the whole page
     bar.classList.contains("on") ? hide() : reveal();
   }
@@ -474,12 +479,13 @@ $("#dim").onclick = () => closePops();
 const head = (m, t) => { const h = el("div", "phead"), x = el("button"); x.innerHTML = ICON.x; x.setAttribute("aria-label", L().closeMenu); x.onclick = () => closePops(); h.append(el("h3", "", t), x); m.append(h); }; // a title and a way out on every drop-down // drops straight from the bar, flush with its side
 function closePops() { $("#dim").classList.remove("on"); let n = false; for (const p of [$("#list"), $("#pins"), $("#stars"), $("#recite"), $("#ayah")]) if (!p.hidden) { fadeAway(p); p.hidden = true; n = true; } document.querySelectorAll("#bar [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false")); clearSel(); return n; }
 
-$("#surah").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#surah")); fillList("surah"); };
-$("#pg").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#pg")); fillList("page"); }; // the page number opens the same menu, at the pages
+$("#surah").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; fillList.q = ""; place($("#list"), $("#surah")); fillList("surah"); }; // each visit starts fresh: the surah list, not the last search
+$("#pg").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; fillList.q = ""; place($("#list"), $("#pg")); fillList("page"); }; // the page number opens the same menu, at the pages
 function fillList(by) { // one menu, three ways to find a place
   const D = $("#list"), tabs = el("div", "tabs"), R = el("div", "rows"), here = label.s, f = el("form", "find"), q = el("input"); D.textContent = ""; D.append(f, tabs, R);
-  q.type = "search"; q.dir = "auto"; q.placeholder = L().find; q.setAttribute("aria-label", L().find); q.autocomplete = "off"; q.enterKeyHint = "search"; q.value = fillList.q || ""; f.innerHTML = ICON.search; f.append(q); f.onsubmit = e => { e.preventDefault(); q.blur(); };
-  let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { fillList.q = q.value; if (q.value.trim()) { tabs.hidden = true; findInto(R, q.value); } else fillList(by); }, 160); };
+  q.type = "search"; q.dir = "auto"; q.placeholder = L().find; q.setAttribute("aria-label", L().find); q.autocomplete = "off"; q.enterKeyHint = "search"; q.value = fillList.q || ""; f.innerHTML = ICON.search; f.append(q); f.onsubmit = e => { e.preventDefault(); remember(q.value); q.blur(); };
+  q.onfocus = () => { if (!q.value.trim() && recentInto(R, q, by)) tabs.hidden = true; }; q.onblur = () => setTimeout(() => { if (!q.value.trim() && R.querySelector(".past") && !D.contains(document.activeElement)) fillList(by); }, 150);
+  let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { fillList.q = q.value; if (q.value.trim()) { tabs.hidden = true; findInto(R, q.value); } else if (!recentInto(R, q, by)) { tabs.hidden = false; fillList(by); $("#list .find input")?.focus(); } }, 160); };
   if (q.value.trim()) { tabs.hidden = true; return findInto(R, q.value); } tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", L().goBy);
   for (const k of ["surah", "verse", "page"]) { const b = el("button", "", L()[k]); b.dataset.by = k; b.setAttribute("aria-pressed", k === by); b.onclick = () => { fillList(k); $(`#list [data-by="${k}"]`).focus({ focusVisible: false }); }; tabs.append(b); }
   const row = (text, note, on, fn) => { const b = el("button", "line"); b.append(el("span", "", text), el("small", "", note)); if (on) b.setAttribute("aria-current", "true"); b.onclick = () => { hide(); travel(fn); }; R.append(b); };
@@ -503,16 +509,29 @@ const plainEn = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerC
 let arText = null; const getAr = () => arText ||= fetch("quran-simple-clean.txt").then(r => r.ok ? r.text() : Promise.reject()).then(t => { const a = t.split("\n").filter(l => /^\d+\|/.test(l)).map(l => l.split("|")[2]); return { raw: a, plain: a.map(plainAr) }; }).catch(() => { arText = null; return null; });
 const getTr = k => (trData[k] ||= fetch(TR[k]).then(r => r.ok ? r.json() : Promise.reject()).catch(() => { delete trData[k]; return null; }));
 const enPlain = {};
+function rawSpan(raw, i, n) { // the stretch of the original wording that a match in its plain form covers
+  const pl = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’‘'`]/g, "").replace(/\s+/g, " ").replace(/^\s+/, "");
+  let a = 0, b = raw.length; for (let k = 0; k < raw.length; k++) if (pl(raw.slice(0, k + 1)).length > i) { a = k; break; }
+  for (let k = a; k <= raw.length; k++) if (pl(raw.slice(0, k)).length >= i + n) { b = k; break; } return [a, b];
+}
+function remember(q) { q = q.trim(); if (!q) return; st.recent = [q, ...(st.recent || []).filter(x => x !== q)].slice(0, 8); save(); }
+function recentInto(R, q, by) { // earlier searches, each with a cross to forget it
+  R.textContent = ""; const list = st.recent || []; if (!list.length) return false; R.append(el("p", "note recent", L().recent));
+  for (const x of list) { const d = el("div", "past"), b = el("button", "", x), del = el("button", "x"); b.dir = "auto"; del.innerHTML = ICON.x; del.setAttribute("aria-label", L().forget(x));
+    b.onpointerdown = del.onpointerdown = e => e.preventDefault(); b.onclick = () => { q.value = x; q.dispatchEvent(new Event("input")); };
+    del.onclick = () => { st.recent = st.recent.filter(y => y !== x); save(); if (!recentInto(R, q, by)) fillList(by); }; d.append(b, del); R.append(d); }
+  return true;
+}
 async function findInto(R, query) { // matches listed under the box: surahs first, then ayat
   const mine = findInto.n = (findInto.n || 0) + 1, ar = /[\u0600-\u06FF]/.test(query), qa = plainAr(query), qe = plainEn(query); R.textContent = ""; R.append(el("p", "note", L().finding));
   const k = st.set.trans === "none" ? "sahih" : st.set.trans, [A, E] = await Promise.all([ar ? getAr() : null, ar ? null : getTr(k)]); if (mine !== findInto.n) return; R.textContent = "";
-  const hit = (title, sub, fn, lang) => { const b = el("button", "hit"), x = el("small", "", sub); if (lang) { x.lang = lang; x.dir = lang === "ar" ? "rtl" : "ltr"; } b.append(el("span", "", title), x); b.onclick = () => { hide(); travel(fn); }; R.append(b); };
+  const hit = (title, sub, fn, lang, mark) => { const b = el("button", "hit"), x = el("small"); if (mark) { const [a, m, z] = mark; x.append(a, el("b", "", m), z); } else x.textContent = sub; if (lang) { x.lang = lang; x.dir = lang === "ar" ? "rtl" : "ltr"; } b.append(el("span", "", title), x); b.onclick = () => { remember(query); hide(); travel(fn); }; R.append(b); };
   const ref = query.match(/^\s*(\d{1,3})\s*[:.]\s*(\d{1,3})\s*$/); if (ref && S[ref[1] - 1] && +ref[2] >= 1 && +ref[2] <= S[ref[1] - 1].n) hit(ayahName(+ref[1], +ref[2]), `${L().page} ${num(pageOf(idOf(+ref[1], +ref[2])))}`, () => toAyah(+ref[1], +ref[2]));
   for (const x of S) { const n = String(x.i), en = plainEn(x.en).replace(/^al-?\s?|^an-|^ar-|^as-|^ash-|^at-|^ad-|^az-|^adh-/, ""); if ((qa && plainAr(x.ar).includes(qa)) || (!ar && (en.includes(qe.replace(/^al-?\s?/, "")) || plainEn(x.en).includes(qe) || n === qe))) hit(`${num(x.i)}. ${sName(x)}`, `${L().page} ${num(x.page)}`, () => goTo(x.page), ""); }
-  const cut = (t, i, n) => (i > 40 ? "…" : "") + t.slice(Math.max(0, i - 40), i + n + 60) + (i + n + 60 < t.length ? "…" : "");
+  const cut = (t, i, n) => { let a = Math.max(0, i - 40), e = Math.min(t.length, i + n + 60); if (a > 0) { const sp = t.indexOf(" ", a); if (sp > -1 && sp < i) a = sp + 1; } if (e < t.length) { const sp = t.lastIndexOf(" ", e); if (sp > i + n) e = sp; } return [(a > 0 ? "…" : "") + t.slice(a, i), t.slice(i, i + n), t.slice(i + n, e) + (e < t.length ? "…" : "")]; }; // whole words before, the match in bold, whole words after
   let count = 0; const MAX = 120;
-  if (ar && A && qa.length >= 2) for (let i = 0; i < A.plain.length && count < MAX; i++) { const j = A.plain[i].indexOf(qa); if (j >= 0) { count++; const [s, a] = unId(i + 1); hit(ayahName(s, a), cut(A.plain[i], j, qa.length), () => toAyah(s, a), "ar"); } }
-  if (!ar && E && qe.length >= 3) { const P = enPlain[k] ||= E.map(t => plainEn(Array.isArray(t) ? t[0] : t)); for (let i = 0; i < P.length && count < MAX; i++) { const j = P[i].indexOf(qe); if (j >= 0) { count++; const [s, a] = unId(i + 1), raw = Array.isArray(E[i]) ? E[i][0] : E[i]; hit(ayahName(s, a), cut(raw, j, qe.length), () => toAyah(s, a), "en"); } } }
+  if (ar && A && qa.length >= 2) for (let i = 0; i < A.plain.length && count < MAX; i++) { const j = A.plain[i].indexOf(qa); if (j >= 0) { count++; const [s, a] = unId(i + 1); hit(ayahName(s, a), "", () => toAyah(s, a), "ar", cut(A.plain[i], j, qa.length)); } }
+  if (!ar && E && qe.length >= 3) { const P = enPlain[k] ||= E.map(t => plainEn(Array.isArray(t) ? t[0] : t)); for (let i = 0; i < P.length && count < MAX; i++) { const j = P[i].indexOf(qe); if (j >= 0) { count++; const [s, a] = unId(i + 1), raw = Array.isArray(E[i]) ? E[i][0] : E[i], [r0, r1] = rawSpan(raw, j, qe.length); hit(ayahName(s, a), "", () => toAyah(s, a), "en", cut(raw, r0, r1 - r0)); } } }
   if (!R.children.length) R.append(el("p", "note", L().noFind)); else if (count >= MAX) R.append(el("p", "note", L().moreFind));
 }
 $("#marks").onclick = () => { const was = !$("#pins").hidden; closePops(); if (was) return; pinList(); place($("#pins"), $("#marks")); };
@@ -575,7 +594,7 @@ async function ayahUnder(cx, cy) { // its running number, or 0
   const x = (cx - left - v.x) / v.s, y = (cy + scroller.scrollTop - G.y - v.y) / v.s, hit = (await load(p)).a.find(q => q[2].some(r => inside(r, x, y))); return hit ? idOf(hit[0], hit[1]) : 0;
 }
 async function hold(d) {
-  const id = await ayahUnder(d.x, d.y); if (!id || closed || down !== d || !calmHands()) return; d.anchor = d.from = d.to = id; navigator.vibrate?.(8); bar.classList.remove("on"); if (!d.wide) ayahCard(id, id, d.x, d.y);
+  const id = await ayahUnder(d.x, d.y); if (!id || closed || down !== d || !calmHands()) return; d.anchor = d.from = d.to = id; navigator.vibrate?.(8); bar.classList.remove("on"); if (!d.wide) ayahCard(id, id, d.sx ?? d.x, d.sy ?? d.y);
 }
 async function stretch(d, x, y) { // still holding: slide over more ayat to take them in
   d.px = x; d.py = y; if (!d.anchor || (!d.wide && Math.hypot(x - d.x, y - d.y) < 14)) return;
@@ -620,7 +639,7 @@ async function ayahCard(from, to, cx, cy) {
   LIGHTS.forEach((_, c) => { const b = el("button"), i = el("i"); i.style.background = light(c, true); b.append(i); b.setAttribute("aria-label", `${L().light}: ${L().lights[c]}`); b.setAttribute("aria-pressed", c === all); b.onclick = () => setLight(from, to, c === all ? -1 : c); row.append(b); });
   if (lit.length) { const b = el("button", "none"); b.innerHTML = ICON.x; b.setAttribute("aria-label", L().unlight); b.onclick = () => setLight(from, to, -1); row.append(b); }
   if (one) ayahActs(pop, s, a, p, add, again, row, all); else pop.append(row);
-  pop.hidden = false; const h = pop.offsetHeight, w = pop.offsetWidth, t = box.top - scroller.scrollTop, b = box.bottom - scroller.scrollTop;
+  pop.hidden = false; const h = pop.offsetHeight, w = pop.offsetWidth, t = Z.y + box.top * Z.s - scroller.scrollTop, b = Z.y + box.bottom * Z.s - scroller.scrollTop; // where the ayah is on the screen, zoomed or not
   pop.style.left = clamp(cx - w / 2, 10, G.W - w - 10) + "px"; pop.style.top = (b + h + 14 < G.H ? b + 8 : t - h - 8 > 8 ? t - h - 8 : clamp(cy + 24, 10, G.H - h - 10)) + "px";
 }
 function ayahActs(pop, s, a, p, add, again, lights, lit) { // bookmark, save and highlight as three icons; the translation beneath
@@ -689,6 +708,7 @@ const ICON = {
   plus2: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg>',
   tick: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>',
   search: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg>',
+  closed: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 3.5h12.5v17H6a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 6 3.5z"/><path d="M4.5 17.5A1.5 1.5 0 0 1 6 16h12.5"/><circle cx="12" cy="9.2" r="2.3"/></svg>',
   book: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.6C8.2 3.4 5.6 3 2.5 3.3v12.2c3.1-.3 5.7.1 7.5 1.3 1.8-1.2 4.4-1.6 7.5-1.3V3.3C14.4 3 11.8 3.4 10 4.6zM10 4.6v12.2"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>',
 };
@@ -785,16 +805,16 @@ const look_ = (p, d) => look(p, d); // the settings page has its own "look" butt
 const sample = (theme, w, h) => { const c = el("canvas"), d = Math.min(devicePixelRatio || 1, 3); c.width = w * d; c.height = h * d; paintSample(c.getContext("2d"), theme, c.width, c.height); return c; };
 const VIEW = {
   settings(m) { // four tiles for what people change most, then the app's own actions
-    const tiles = el("div", "tiles"), tile = (icon, t, sub, v, art) => { const b = el("button", "tile"), w = el("span", "tic"); if (art) w.append(art); else w.innerHTML = icon; b.append(w, el("b", "", t), el("small", "", sub)); b.onclick = () => { unfolded = ""; view(v); }; tiles.append(b); };
+    const tiles = el("div", "tiles"), tile = (icon, t, sub, v, art) => { const b = el("button", "tile"), w = el("span", "tic"); if (art) w.append(art); else w.innerHTML = icon; b.append(w, el("b", "", t), el("small", "", sub)); b.onclick = typeof v === "function" ? v : () => { unfolded = ""; view(v); }; tiles.append(b); };
     tile("", L().look, `${L()[st.set.paper]} · ${L().decors[st.set.decor]}`, "look", sample(look_(st.set.paper), 30, 36));
     tile(ICON.lang, L().trans, st.set.trans === "none" ? L().trNone : L().trBy[st.set.trans], "trans");
-    tile(ICON.play, L().reciter, L().short[st.set.reciter], "reciter");
+    tile(ICON.closed, L().shut, L().shutSub, () => { shutMenu(); hide(); shut(); }); // the reciter is chosen in the Recite menu
     tile(ICON.globe, L().tongue, st.set.lang === "ar" ? "العربية" : "English", "lang");
     m.append(tiles);
     const card = el("div", "card"), row = (icon, t, sub, fn, to = card, more) => { const b = el("button", "row"), s = el("span", "", t); if (sub) s.append(el("small", "", sub)); b.innerHTML = icon; b.append(s); if (more) b.insertAdjacentHTML("beforeend", ICON.more); if (fn) b.onclick = fn; to.append(b); };
     if (navigator.serviceWorker?.controller) row(ICON.down, L().offline, L().offlineSub, saveAll);
     if (onApple) row(ICON.plus2, L().addApp, "", () => view("addApp"), card, true);
-    row(ICON.exit, L().shut, "", () => { shutMenu(); hide(); shut(); }); row(ICON.info, L().about, "", () => view("about"), card, true);
+    row(ICON.info, L().about, "", () => view("about"), card, true);
     if (self.claude) { const w = el("claude-share"); w.hidden = true; card.append(w); row(ICON.share, L().share, "", null, w); } else row(ICON.share, L().share, "", shareApp);
     m.append(card);
   },
@@ -850,7 +870,7 @@ async function saveAll() { // installed copy only: the service worker keeps what
 function apply() {
   speak(); setDecor(st.set.decor); theme = look(st.set.paper); const r = document.documentElement, D = DECORS[st.set.decor], n = theme.dark ? 1 : 0; r.classList.toggle("night", !!theme.dark);
   for (const k of ["paper", "tint", "desk", "desk2"]) r.style.setProperty("--" + k, theme[k]);
-  r.style.setProperty("--bar", D.bar); r.style.setProperty("--rim", D.rim); r.style.setProperty("--green", D.accent[n]); r.style.setProperty("--pin", D.pin[n]); r.style.setProperty("--ui", theme.paper);
+  r.style.setProperty("--bar", D.bar); r.style.setProperty("--rim", D.rim); r.style.setProperty("--green", D.accent[n]); r.style.setProperty("--pin", D.pin[n]); r.style.setProperty("--ui", theme.paper); st.set.paper === "warm" ? r.style.setProperty("--card", "#fdf7e8") : r.style.removeProperty("--card"); // on cream paper the menus are a creamy ivory, not white
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", D.bar);
   measure(); flush(); return show();
 }
