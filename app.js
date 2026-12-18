@@ -9,7 +9,7 @@ const book = $("#book"), scroller = $("#scroll"), bar = $("#bar"), menu = $("#me
 // ---- saved state -----------------------------------------------------------
 const KEY = "mushaf.v1";
 // pins: the movable bookmarks, one per reading session. marks: saved ayat. lights: highlighted ayat.
-let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", buzz: "off", decor: "green", trans: "sahih", trOpen: "off", reciter: "husary" }, u: 0 };
+let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", cover: "off", buzz: "off", decor: "green", trans: "sahih", trOpen: "off", reciter: "husary" }, u: 0 };
 const RECITERS = { husary: "Husary_128kbps", husaryT: "Husary_Muallim_128kbps", basit: "Abdul_Basit_Murattal_192kbps", matroud: "Abdullah_Matroud_128kbps", hudhaify: "Hudhaify_128kbps", muaiqly: "MaherAlMuaiqly128kbps", ayyoub: "Muhammad_Ayyoub_128kbps", minshawi: "Minshawy_Murattal_128kbps", ghamdi: "Ghamadi_40kbps", shuraym: "Saood_ash-Shuraym_128kbps", basfar: "Abdullah_Basfar_192kbps", abbad: "Fares_Abbad_64kbps" }; // EveryAyah folders
 const SHADES = [["#23876a", "#5fcba3"], ["#c2402f", "#f2897a"], ["#2a6fc0", "#79b4f2"], ["#8a4a9c", "#cf94e0"], ["#c48a0e", "#f3c64e"], ["#c4487f", "#f297bf"], ["#d06a1c", "#f5a463"]]; // jade, madder red, lapis, plum, gold, rose, saffron: bright, and at home beside the green and gold
 const shade = c => (SHADES[c] || SHADES[0])[THEMES[st.set.paper].dark ? 1 : 0];
@@ -159,6 +159,7 @@ async function show() { // lay the current opening on the desk
   let cs; if (closed) cs = [await coverSheet()];
   else try { cs = await Promise.all(faces(cur).map(sheet)); } catch { if (mine === show.n) say(L().noPage, 5000); return; }
   if (mine !== show.n) return;
+  if (Z.s > 1 || Z.k > 1) { const k = Z.k; Z.s = 1; Z.x = Z.y = 0; scroller.classList.remove("zoomed"); if (k > 1) { Z.k = 1; measure(); sheets.forEach(c => gl.drop(c)); sheets.clear(); cs = closed ? cs : await Promise.all(faces(cur).map(sheet)).catch(() => cs); if (mine !== show.n) return; } }
   $("#book2")?.remove(); scroller.classList.toggle("tall", G.tall && !closed); $("#sel")?.remove(); lay(book, cs, cur);
   if (!closed && cur > LAST - 6) pic(G.full && G.W / G.H < .55 ? "backTall" : "backBook").catch(() => {});
   if (!closed) { label(); ahead(mine); }
@@ -328,7 +329,7 @@ async function awake() {
 }
 document.addEventListener("visibilitychange", awake);
 async function board(opening) {
-  if (turning) return; full(opening); const hold = turning = { t: 0 };
+  if (turning) return; if (opening && !st.seen) { st.seen = true; save(); } full(opening); const hold = turning = { t: 0 };
   let cs; try { cs = await Promise.all(faces(cur).map(sheet)); } catch { turning = null; return say(L().noPage, 4000); }
   if (turning !== hold) return; hide();
   if (still()) { turning = null; closed = !opening, awake(); scroller.scrollTop = 0; return show(); }
@@ -356,11 +357,59 @@ const open = () => { if (!turning && side === "back") cur = st.page = LAST; retu
 const shut = () => { if (turning) return; side = "front"; return board(false); }, shutBack = () => { if (turning) return; side = "back"; return board(false); };
 
 // ---- touch -----------------------------------------------------------------
+// ---- pinch to zoom: two fingers enlarge the page; while enlarged one finger moves it, and a double tap brings it back
+const Z = { s: 1, x: 0, y: 0, k: 1, end: 0 }, fingers = new Map(); let pinch = null, pan = null, lastTap = 0;
+const calmHands = () => fingers.size < 2 && !pinch && Z.s === 1 && performance.now() - Z.end > 600; // no ayah menu while zoomed in or just after a pinch
+function zoomTo(s, x, y) {
+  const bw = book.offsetWidth, bh = book.offsetHeight; Z.s = clamp(s, 1, 4);
+  if (Z.s < 1.02) { Z.s = 1; Z.x = Z.y = 0; } else { Z.x = clamp(x, bw - bw * Z.s, 0); Z.y = clamp(y, bh - bh * Z.s, 0); }
+  book.style.transformOrigin = "0 0"; book.style.transform = Z.s > 1 ? `translate(${Z.x}px,${Z.y}px) scale(${Z.s})` : ""; scroller.classList.toggle("zoomed", Z.s > 1);
+}
+function unzoom() { Z.s = 1; Z.x = Z.y = 0; scroller.classList.remove("zoomed"); if (Z.k > 1) { Z.k = 1; measure(); sheets.forEach(c => gl.drop(c)); sheets.clear(); } }
+async function sharpen() { // redraw the open pages finely enough for the size they're shown at
+  const k = Math.min(Z.s, 3); if (k < Z.k + .25) return; Z.k = k; const was = dpr; measure(); dpr = Math.min(dpr * k, 5600 / Math.max(G.w, G.h), Math.sqrt(2.2e7 / (G.w * G.h))); if (dpr <= was + .1) { dpr = was; return; }
+  sheets.forEach(c => gl.drop(c)); sheets.clear(); const ps = faces(cur), cs = await Promise.all(ps.map(sheet)).catch(() => null); if (!cs || Z.s === 1) return;
+  for (const c of cs) { const o = [...book.querySelectorAll("canvas")].find(q => q.page === c.page && q !== c); if (o) { c.style.cssText = o.style.cssText; c.setAttribute("role", "img"); c.setAttribute("aria-label", o.getAttribute("aria-label")); o.replaceWith(c); } }
+}
+const at = e => ({ x: e.clientX, y: e.clientY + scroller.scrollTop });
+scroller.addEventListener("pointerdown", e => {
+  if (closed) return;
+  if (e.pointerType === "mouse") { if (Z.s > 1 && e.button === 0) { pan = { x: e.clientX, y: e.clientY, ox: Z.x, oy: Z.y, moved: false, id: e.pointerId }; scroller.classList.add("grabbing"); e.stopImmediatePropagation(); } return; } // a mouse drags the enlarged page
+  fingers.set(e.pointerId, at(e));
+  if (fingers.size === 2 && !turning) { // a second finger: whatever the first began becomes a pinch
+    if (down) { clearTimeout(down.timer); down = null; } if (!$("#ayah").hidden) closePops(); clearSel(true); pan = null;
+    const [a, b] = [...fingers.values()], m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: Z.s, px: (m.x - Z.x) / Z.s, py: (m.y - Z.y) / Z.s };
+    e.stopImmediatePropagation(); return;
+  }
+  if (fingers.size === 1 && Z.s > 1) { pan = { x: e.clientX, y: e.clientY, ox: Z.x, oy: Z.y, moved: false, id: e.pointerId, t: performance.now() }; e.stopImmediatePropagation(); }
+}, true);
+addEventListener("pointermove", e => {
+  if (pan && e.pointerId === pan.id && !fingers.has(e.pointerId)) { const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (Math.hypot(dx, dy) > 4) pan.moved = true; zoomTo(Z.s, pan.ox + dx, pan.oy + dy); e.stopImmediatePropagation(); return; }
+  if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, at(e));
+  if (pinch && fingers.size >= 2) { const [a, b] = [...fingers.values()], m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, r = Math.hypot(a.x - b.x, a.y - b.y) / pinch.d; if (Math.abs(r - 1) > .08) pinch.grow = true; const s = pinch.grow ? pinch.s * r : pinch.s; /* fingers moving together move the view; only spreading them resizes it */ zoomTo(s, m.x - pinch.px * clamp(s, 1, 4), m.y - pinch.py * clamp(s, 1, 4)); e.stopImmediatePropagation(); return; }
+  if (pan && e.pointerId === pan.id) { const dx = e.clientX - pan.x, dy = e.clientY - pan.y; if (Math.hypot(dx, dy) > 10) pan.moved = true; zoomTo(Z.s, pan.ox + dx, pan.oy + dy); e.stopImmediatePropagation(); }
+}, true);
+const lift = e => {
+  if (pan && e.pointerId === pan.id && e.pointerType === "mouse") { scroller.classList.remove("grabbing"); e.stopImmediatePropagation(); const tap = !pan.moved; pan = null; if (tap) { const now = performance.now(); if (now - lastTap < 320) { lastTap = 0; zoomTo(1); unzoom(); return show(); } lastTap = now; } return; }
+  if (!fingers.has(e.pointerId)) return; fingers.delete(e.pointerId);
+  if (pinch) { e.stopImmediatePropagation(); if (fingers.size < 2) { pinch = null; Z.end = performance.now(); if (Z.s > 1) sharpen(); const [r] = [...fingers.entries()]; if (r && Z.s > 1) { const v = r[1]; pan = { x: v.x, y: v.y - scroller.scrollTop, ox: Z.x, oy: Z.y, moved: true, id: r[0] }; } } return; }
+  if (pan && e.pointerId === pan.id) {
+    e.stopImmediatePropagation(); const tap = !pan.moved && performance.now() - (pan.t || 0) < 250; pan = null; if (!tap || e.type === "pointercancel") return;
+    const now = performance.now(); if (now - lastTap < 320) { lastTap = 0; zoomTo(1); unzoom(); return show(); } lastTap = now; // a double tap: back to the whole page
+    bar.classList.contains("on") ? hide() : reveal();
+  }
+};
+addEventListener("pointerup", lift, true); addEventListener("pointercancel", lift, true);
+scroller.addEventListener("wheel", e => { // a trackpad pinch or ctrl+wheel on a computer
+  if (!e.ctrlKey || closed || turning) return; e.preventDefault(); e.stopImmediatePropagation(); const p = at(e), px = (p.x - Z.x) / Z.s, py = (p.y - Z.y) / Z.s, s = clamp(Z.s * Math.exp(-e.deltaY / 300), 1, 4);
+  zoomTo(s, p.x - px * s, p.y - py * s); clearTimeout(Z.t); Z.t = setTimeout(() => Z.s > 1 ? sharpen() : unzoom(), 220);
+}, { passive: false, capture: true });
+
 let down = null;
 scroller.addEventListener("pointerdown", e => {
   if (e.button || (down && !e.isPrimary)) return; clearSel();
   down = { x: e.clientX, y: e.clientY, t: performance.now(), px: e.clientX, id: e.pointerId, hadPop: closePops() };
-  if (!closed) down.timer = setTimeout(() => { if (down && !down.drag && !turning) { const d = down; d.held = true; hold(d); } }, 460);
+  if (!closed) down.timer = setTimeout(() => { if (down && !down.drag && !turning && calmHands()) { const d = down; d.held = true; hold(d); } }, 460);
 });
 addEventListener("pointermove", e => {
   const d = down; if (!d || e.pointerId !== d.id) return; if (d.held) return stretch(d, e.clientX, e.clientY); const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -428,7 +477,10 @@ function closePops() { $("#dim").classList.remove("on"); let n = false; for (con
 $("#surah").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#surah")); fillList("surah"); };
 $("#pg").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#pg")); fillList("page"); }; // the page number opens the same menu, at the pages
 function fillList(by) { // one menu, three ways to find a place
-  const D = $("#list"), tabs = el("div", "tabs"), R = el("div", "rows"), here = label.s; D.textContent = ""; D.append(tabs, R); tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", L().goBy);
+  const D = $("#list"), tabs = el("div", "tabs"), R = el("div", "rows"), here = label.s, f = el("form", "find"), q = el("input"); D.textContent = ""; D.append(f, tabs, R);
+  q.type = "search"; q.dir = "auto"; q.placeholder = L().find; q.setAttribute("aria-label", L().find); q.autocomplete = "off"; q.enterKeyHint = "search"; q.value = fillList.q || ""; f.innerHTML = ICON.search; f.append(q); f.onsubmit = e => { e.preventDefault(); q.blur(); };
+  let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { fillList.q = q.value; if (q.value.trim()) { tabs.hidden = true; findInto(R, q.value); } else fillList(by); }, 160); };
+  if (q.value.trim()) { tabs.hidden = true; return findInto(R, q.value); } tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", L().goBy);
   for (const k of ["surah", "verse", "page"]) { const b = el("button", "", L()[k]); b.dataset.by = k; b.setAttribute("aria-pressed", k === by); b.onclick = () => { fillList(k); $(`#list [data-by="${k}"]`).focus({ focusVisible: false }); }; tabs.append(b); }
   const row = (text, note, on, fn) => { const b = el("button", "line"); b.append(el("span", "", text), el("small", "", note)); if (on) b.setAttribute("aria-current", "true"); b.onclick = () => { hide(); travel(fn); }; R.append(b); };
   if (by === "surah") { // each juz is a quiet heading where it begins, among the surahs
@@ -444,6 +496,24 @@ function fillList(by) { // one menu, three ways to find a place
     for (let a = 1; a <= here.n; a++) row(`${L().verse} ${num(a)}`, `${L().page} ${num(pageOf(here.id + a))}`, a === now, () => toAyah(here.i, a));
   } else for (let p = 1; p <= LAST; p++) row(`${L().page} ${num(p)}`, sName(surahShown(p)), p === cur, () => { focusAyah = null; goTo(p); });
   const c = R.querySelector("[aria-current]"); if (c) R.scrollTop = c.offsetTop - R.clientHeight / 2 + c.offsetHeight / 2;
+}
+// ---- search: a surah's name, or any word or phrase of the Arabic (no marks needed) or of the English translation
+const plainAr = t => t.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "").replace(/[إأآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/\s+/g, " ").trim();
+const plainEn = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’‘'`]/g, "").replace(/\s+/g, " ").trim();
+let arText = null; const getAr = () => arText ||= fetch("quran-simple-clean.txt").then(r => r.ok ? r.text() : Promise.reject()).then(t => { const a = t.split("\n").filter(l => /^\d+\|/.test(l)).map(l => l.split("|")[2]); return { raw: a, plain: a.map(plainAr) }; }).catch(() => { arText = null; return null; });
+const getTr = k => (trData[k] ||= fetch(TR[k]).then(r => r.ok ? r.json() : Promise.reject()).catch(() => { delete trData[k]; return null; }));
+const enPlain = {};
+async function findInto(R, query) { // matches listed under the box: surahs first, then ayat
+  const mine = findInto.n = (findInto.n || 0) + 1, ar = /[\u0600-\u06FF]/.test(query), qa = plainAr(query), qe = plainEn(query); R.textContent = ""; R.append(el("p", "note", L().finding));
+  const k = st.set.trans === "none" ? "sahih" : st.set.trans, [A, E] = await Promise.all([ar ? getAr() : null, ar ? null : getTr(k)]); if (mine !== findInto.n) return; R.textContent = "";
+  const hit = (title, sub, fn, lang) => { const b = el("button", "hit"), x = el("small", "", sub); if (lang) { x.lang = lang; x.dir = lang === "ar" ? "rtl" : "ltr"; } b.append(el("span", "", title), x); b.onclick = () => { hide(); travel(fn); }; R.append(b); };
+  const ref = query.match(/^\s*(\d{1,3})\s*[:.]\s*(\d{1,3})\s*$/); if (ref && S[ref[1] - 1] && +ref[2] >= 1 && +ref[2] <= S[ref[1] - 1].n) hit(ayahName(+ref[1], +ref[2]), `${L().page} ${num(pageOf(idOf(+ref[1], +ref[2])))}`, () => toAyah(+ref[1], +ref[2]));
+  for (const x of S) { const n = String(x.i), en = plainEn(x.en).replace(/^al-?\s?|^an-|^ar-|^as-|^ash-|^at-|^ad-|^az-|^adh-/, ""); if ((qa && plainAr(x.ar).includes(qa)) || (!ar && (en.includes(qe.replace(/^al-?\s?/, "")) || plainEn(x.en).includes(qe) || n === qe))) hit(`${num(x.i)}. ${sName(x)}`, `${L().page} ${num(x.page)}`, () => goTo(x.page), ""); }
+  const cut = (t, i, n) => (i > 40 ? "…" : "") + t.slice(Math.max(0, i - 40), i + n + 60) + (i + n + 60 < t.length ? "…" : "");
+  let count = 0; const MAX = 120;
+  if (ar && A && qa.length >= 2) for (let i = 0; i < A.plain.length && count < MAX; i++) { const j = A.plain[i].indexOf(qa); if (j >= 0) { count++; const [s, a] = unId(i + 1); hit(ayahName(s, a), cut(A.plain[i], j, qa.length), () => toAyah(s, a), "ar"); } }
+  if (!ar && E && qe.length >= 3) { const P = enPlain[k] ||= E.map(t => plainEn(Array.isArray(t) ? t[0] : t)); for (let i = 0; i < P.length && count < MAX; i++) { const j = P[i].indexOf(qe); if (j >= 0) { count++; const [s, a] = unId(i + 1), raw = Array.isArray(E[i]) ? E[i][0] : E[i]; hit(ayahName(s, a), cut(raw, j, qe.length), () => toAyah(s, a), "en"); } } }
+  if (!R.children.length) R.append(el("p", "note", L().noFind)); else if (count >= MAX) R.append(el("p", "note", L().moreFind));
 }
 $("#marks").onclick = () => { const was = !$("#pins").hidden; closePops(); if (was) return; pinList(); place($("#pins"), $("#marks")); };
 function pinList() { // every bookmark: tap to go there, or edit it
@@ -505,7 +575,7 @@ async function ayahUnder(cx, cy) { // its running number, or 0
   const x = (cx - left - v.x) / v.s, y = (cy + scroller.scrollTop - G.y - v.y) / v.s, hit = (await load(p)).a.find(q => q[2].some(r => inside(r, x, y))); return hit ? idOf(hit[0], hit[1]) : 0;
 }
 async function hold(d) {
-  const id = await ayahUnder(d.x, d.y); if (!id || closed) return; d.anchor = d.from = d.to = id; navigator.vibrate?.(8); bar.classList.remove("on"); if (!d.wide) ayahCard(id, id, d.x, d.y);
+  const id = await ayahUnder(d.x, d.y); if (!id || closed || down !== d || !calmHands()) return; d.anchor = d.from = d.to = id; navigator.vibrate?.(8); bar.classList.remove("on"); if (!d.wide) ayahCard(id, id, d.x, d.y);
 }
 async function stretch(d, x, y) { // still holding: slide over more ayat to take them in
   d.px = x; d.py = y; if (!d.anchor || (!d.wide && Math.hypot(x - d.x, y - d.y) < 14)) return;
@@ -521,7 +591,7 @@ function setLight(from, to, c) { // c: a colour, or -1 for none
   if (c >= 0) for (let id = from; id <= to; id++) { const [s, a] = unId(id); st.lights.push({ s, a, c }); }
   closePops(); save(); refresh(); if (c < 0) say(L().unlit, 5000, () => { st.lights = was; save(); refresh(); });
 }
-const TR = { sahih: "tr-sahih.json", hilali: "tr-hilali.json" }, trData = {};
+const TR = { sahih: "tr-sahih.json", hilali: "tr-hilali.json" }, trData = {}; // loaded once, for the ayah menu and for search
 function fitPop(pop) { const h = pop.offsetHeight, t = parseFloat(pop.style.top) || 10; if (t + h > G.H - 10) pop.style.top = Math.max(10, G.H - 10 - h) + "px"; }
 async function trans(box, from) { // the chosen English translation, exactly as published; a sideways swipe shows the next or previous ayah's, and the page stays put
   const k = st.set.trans; trData[k] ||= fetch(TR[k]).then(r => r.ok ? r.json() : Promise.reject()).catch(() => { delete trData[k]; return null; });
@@ -618,6 +688,7 @@ const ICON = {
   down: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 19h14"/></svg>',
   plus2: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg>',
   tick: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>',
+  search: '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5"/></svg>',
   book: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.6C8.2 3.4 5.6 3 2.5 3.3v12.2c3.1-.3 5.7.1 7.5 1.3 1.8-1.2 4.4-1.6 7.5-1.3V3.3C14.4 3 11.8 3.4 10 4.6zM10 4.6v12.2"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>',
 };
@@ -723,7 +794,7 @@ const VIEW = {
     const card = el("div", "card"), row = (icon, t, sub, fn, to = card, more) => { const b = el("button", "row"), s = el("span", "", t); if (sub) s.append(el("small", "", sub)); b.innerHTML = icon; b.append(s); if (more) b.insertAdjacentHTML("beforeend", ICON.more); if (fn) b.onclick = fn; to.append(b); };
     if (navigator.serviceWorker?.controller) row(ICON.down, L().offline, L().offlineSub, saveAll);
     if (onApple) row(ICON.plus2, L().addApp, "", () => view("addApp"), card, true);
-    row(ICON.exit, L().shut, "", () => { shutMenu(); hide(); shut(); }); row(ICON.info, L().about, "", () => view("about"), card, true);
+    const cv = el("button", "row"), ci = el("i", "switch"); cv.innerHTML = ICON.exit; cv.append(el("span", "", L().coverOn), ci); cv.setAttribute("role", "switch"); cv.setAttribute("aria-checked", st.set.cover === "on"); cv.onclick = () => { st.set.cover = st.set.cover === "on" ? "off" : "on"; save(); cv.setAttribute("aria-checked", st.set.cover === "on"); }; card.append(cv); row(ICON.info, L().about, "", () => view("about"), card, true);
     if (self.claude) { const w = el("claude-share"); w.hidden = true; card.append(w); row(ICON.share, L().share, "", null, w); } else row(ICON.share, L().share, "", shareApp);
     m.append(card);
   },
@@ -785,10 +856,12 @@ function apply() {
 }
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => {
   const W = innerWidth, H = innerHeight; if (W === G.W && (H === G.H || typing || document.activeElement?.type === "text")) return; // nothing new, or only the keyboard
+  if (Z.s > 1 && Math.abs(W - G.W) < 40 && Math.abs(H - G.H) < 200) return; // a toolbar coming or going while zoomed in: keep the view where it is
   if (W === G.W && G.tall && H < 560 && !closed && !turning) { G.H = H; return; }                               // a toolbar sliding away: keep the reader's place
   landed(); closePops(); measure(); flush(); scroller.scrollTop = 0; show();
 }, 160); });
 try { await Promise.race([document.fonts.load("40px Hafs", "ٱلۡقُرۡءَانُ"), new Promise(r => setTimeout(r, 4000))]); } catch {}
+if (st.seen && st.set.cover !== "on") { closed = false; awake(); } // after the first visit the mushaf opens straight to the page, unless the cover is asked for
 apply(); [cur, cur + step()].filter(p => p <= LAST).flatMap(faces).forEach(p => sheet(p).then(c => gl.ok && gl.tex(c)).catch(() => {})); // ready under the cover
 scroller.focus({ preventScroll: true });
 
