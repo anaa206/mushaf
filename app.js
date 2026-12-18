@@ -9,7 +9,7 @@ const book = $("#book"), scroller = $("#scroll"), bar = $("#bar"), menu = $("#me
 // ---- saved state -----------------------------------------------------------
 const KEY = "mushaf.v1";
 // pins: the movable bookmarks, one per reading session. marks: saved ayat. lights: highlighted ayat.
-let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", decor: "green", trans: "sahih", trOpen: "off", reciter: "husary" }, u: 0 };
+let st = { page: 1, pins: [], marks: [], lights: [], set: { lang: /^ar/i.test(navigator.language || "") ? "ar" : "en", paper: "ivory", turn: "paper", layout: "auto", fit: "close", sound: "off", awake: "on", buzz: "off", decor: "green", trans: "sahih", trOpen: "off", reciter: "husary" }, u: 0 };
 const RECITERS = { husary: "Husary_128kbps", husaryT: "Husary_Muallim_128kbps", basit: "Abdul_Basit_Murattal_192kbps", matroud: "Abdullah_Matroud_128kbps", hudhaify: "Hudhaify_128kbps", muaiqly: "MaherAlMuaiqly128kbps", ayyoub: "Muhammad_Ayyoub_128kbps", minshawi: "Minshawy_Murattal_128kbps", ghamdi: "Ghamadi_40kbps", shuraym: "Saood_ash-Shuraym_128kbps", basfar: "Abdullah_Basfar_192kbps", abbad: "Fares_Abbad_64kbps" }; // EveryAyah folders
 const SHADES = [["#23876a", "#5fcba3"], ["#c2402f", "#f2897a"], ["#2a6fc0", "#79b4f2"], ["#8a4a9c", "#cf94e0"], ["#c48a0e", "#f3c64e"], ["#c4487f", "#f297bf"], ["#d06a1c", "#f5a463"]]; // jade, madder red, lapis, plum, gold, rose, saffron: bright, and at home beside the green and gold
 const shade = c => (SHADES[c] || SHADES[0])[THEMES[st.set.paper].dark ? 1 : 0];
@@ -125,7 +125,7 @@ async function sheet(p) { // a finished page image at the current size
   }
   const inks = [T.ink, T.tint, T.paper]; G.bare || p < 3 ? paintBare(g, d, shared, view, inks, p, T.art) : paintSoft(g, d, shared, view, inks, p, T.art, G.close); // the two opening pages have no border
   c.page = p; sheets.set(p, c);
-  while (sheets.size > (G.two ? 8 : 5)) { const k = sheets.keys().next().value; gl.drop(sheets.get(k)); sheets.delete(k); }
+  while (sheets.size > (G.two ? 12 : 7)) { const k = sheets.keys().next().value; gl.drop(sheets.get(k)); sheets.delete(k); }
   return c;
 }
 function linesOf(polys, p) { // the printed lines an ayah runs through, as left, right and bottom
@@ -159,21 +159,28 @@ async function show() { // lay the current opening on the desk
   let cs; if (closed) cs = [await coverSheet()];
   else try { cs = await Promise.all(faces(cur).map(sheet)); } catch { if (mine === show.n) say(L().noPage, 5000); return; }
   if (mine !== show.n) return;
-  book.textContent = ""; scroller.classList.toggle("tall", G.tall && !closed); $("#sel")?.remove();
-  book.style.cssText = `width:${G.W}px;height:${G.tall && !closed ? G.h : G.H}px`;
+  $("#book2")?.remove(); scroller.classList.toggle("tall", G.tall && !closed); $("#sel")?.remove(); lay(book, cs, cur);
+  if (!closed && cur > LAST - 6) pic(G.full && G.W / G.H < .55 ? "backTall" : "backBook").catch(() => {});
+  if (!closed) { label(); ahead(mine); }
+}
+function ahead(mine) { // the openings either side made ready while the reader reads, one at a time so the page never stalls
+  const want = [cur + step(), cur - step(), cur + 2 * step(), cur + 3 * step(), cur - 2 * step()].filter(p => p >= 1 && p <= LAST).flatMap(faces);
+  const idle = self.requestIdleCallback || (f => setTimeout(f, 60));
+  (function one() { if (mine !== show.n || turning || !want.length) return; const q = want.shift(); idle(() => sheet(q).then(c => { if (gl.ok) gl.tex(c); one(); }).catch(one), { timeout: 400 }); })();
+}
+function lay(into, cs, at) { // the book as it lies on the desk: its board, the edges of its leaves, and the open pages
+  into.textContent = ""; into.style.cssText = `width:${G.W}px;height:${G.tall && !closed ? G.h : G.H}px`;
   const boxed = closed ? !G.full : G.two, B = closed ? G.c : G, left = B.x, wide = closed || !G.two ? B.w : G.w * 2;
   if (boxed) {
-    const r = el("div"); r.id = "rim"; const e = closed ? 0 : G.edge, b = closed ? 0 : G.edge > 5 ? 7 : 2;
-    r.style.cssText = `left:${left - e - (G.two ? b : 0)}px;top:${B.y - b}px;width:${wide + (G.two && !closed ? 2 : 1) * e + (G.two ? 2 * b : b)}px;height:${B.h + 2 * b}px`; book.append(r);
+    const r = el("div"); r.id = into === book ? "rim" : ""; r.className = "rim"; const e = closed ? 0 : G.edge, b = closed ? 0 : G.edge > 5 ? 7 : 2;
+    r.style.cssText = `left:${left - e - (G.two ? b : 0)}px;top:${B.y - b}px;width:${wide + (G.two && !closed ? 2 : 1) * e + (G.two ? 2 * b : b)}px;height:${B.h + 2 * b}px`; into.append(r);
     if (!closed) { // the remaining leaves, thick or thin on each side
-      const done = cur / LAST, L = e * (1 - done * .85), R = e * (.15 + done * .85);
-      const mk = (x, w) => { const d = el("div", "edge"); d.style.cssText = `left:${x}px;top:${G.y + 1}px;width:${w}px;height:${G.h - 2}px`; book.append(d); };
+      const done = at / LAST, L = e * (1 - done * .85), R = e * (.15 + done * .85);
+      const mk = (x, w) => { const d = el("div", "edge"); d.style.cssText = `left:${x}px;top:${G.y + 1}px;width:${w}px;height:${G.h - 2}px`; into.append(d); };
       mk(left - L, L); if (G.two) mk(left + wide, R);
     }
   }
-  cs.forEach((c, i) => { c.style.cssText = `left:${G.two && !closed ? G.x + (i ? 0 : G.w) : left}px;top:${B.y}px;width:${B.w}px;height:${B.h}px`; c.setAttribute("role", "img"); c.setAttribute("aria-label", closed ? (side === "back" ? L().backLabel : L().coverLabel) : L().pageLabel(num(c.page), sName(surahAt(c.page)))); book.append(c); });
-  if (!closed && cur > LAST - 6) pic(G.full && G.W / G.H < .55 ? "backTall" : "backBook").catch(() => {});
-  if (!closed) { label(); setTimeout(() => { if (mine === show.n) for (const p of [cur + step(), cur - step(), cur + 2 * step()]) if (p >= 1 && p <= LAST) faces(p).forEach(q => sheet(q).then(c => gl.ok && gl.tex(c)).catch(() => {})); }, 120); }
+  cs.forEach((c, i) => { c.style.cssText = `left:${G.two && !closed ? G.x + (i ? 0 : G.w) : left}px;top:${B.y}px;width:${B.w}px;height:${B.h}px`; c.setAttribute("role", "img"); c.setAttribute("aria-label", closed ? (side === "back" ? L().backLabel : L().coverLabel) : L().pageLabel(num(c.page), sName(surahAt(c.page)))); into.append(c); });
 }
 
 // ---- the turning leaf (WebGL) ----------------------------------------------
@@ -244,7 +251,8 @@ const sound = { ac: null, buf: null, async ready() { // phones only allow sound 
 for (const e of ["pointerdown", "pointerup", "touchend", "keydown"]) addEventListener(e, () => sound.ready(), { passive: true, capture: true });
 
 let arrive = null; // finishes the current movement at once if the screen changes under it
-const landed = () => { const f = arrive; arrive = null; turning = null; $("#gl").style.visibility = "hidden"; book.style.visibility = ""; if (f) f(); };
+const unslide = () => { book.style.transform = ""; $("#book2")?.remove(); };
+const landed = () => { unslide(); const f = arrive; arrive = null; turning = null; $("#gl").style.visibility = "hidden"; book.style.visibility = ""; if (f) f(); };
 let turning = null; // {t, dir, draw, finish}
 function hurry() { // a new turn while the last page is still falling: count that page as turned and go on
   if (!turning || !turning.going) return; const f = arrive; arrive = turning = null; if (f) f(); show();
@@ -252,12 +260,12 @@ function hurry() { // a new turn while the last page is still falling: count tha
 async function prepare(dir, target) { // dir +1 onward, -1 back
   const to = norm(target), from = norm(cur), y0 = -scroller.scrollTop, now = await Promise.all(faces(from).map(sheet)), next = await Promise.all(faces(to).map(sheet));
   const { w, h, y } = G, hx = G.two ? G.W / 2 : G.x + w, slide = st.set.turn === "slide";
-  const grab = { v: 1 };
+  const grab = { v: 1 }; let shelf = null;
+  if (slide) { $("#book2")?.remove(); shelf = el("div"); shelf.id = "book2"; lay(shelf, next, to); shelf.style.top = scroller.scrollTop + "px"; shelf.style.transform = `translateX(${-dir * G.W}px)`; book.after(shelf); }
   const draw = t => {
     gl.begin();
-    if (slide) {
-      const sh = { tip: 0, hinge: 0, lift: 0 }, W = G.W, d = dir * t * W;
-      now.forEach((c, i) => gl.flat(c, G.x + (G.two && !i ? w : 0) + d, y + y0, w, h, sh)); next.forEach((c, i) => gl.flat(c, G.x + (G.two && !i ? w : 0) + d - dir * W, y, w, h, sh)); return;
+    if (slide) { // the whole book slides away and the next opening slides in after it; only the desk shows between
+      const d = dir * t * G.W; book.style.transform = `translateX(${d}px)`; shelf.style.transform = `translateX(${d - dir * G.W}px)`; return;
     }
     const k = dir > 0 ? t : 1 - t, lift = Math.sin(Math.PI * k), opt = { grab: grab.v }, tip = gl.leaf(0, 0, hx, 0, w, h, k, { ...opt, measure: true }), sh = { tip, hinge: hx, lift };
     if (G.two) {
@@ -279,7 +287,8 @@ async function settle(T, go, ms, fn) {
   arrive = go ? () => { cur = T.to; st.page = cur; save(); } : null;
   T.going = go; if (go) sound.play(); const ok = await run(T, go ? 1 : 0, ms, fn); if (!ok) return;
   arrive = null;
-  if (go) { cur = T.to; st.page = cur; save(); scroller.scrollTop = 0; await show(); }
+  if (go) { cur = T.to; st.page = cur; save(); scroller.scrollTop = 0; if (st.set.buzz === "on") navigator.vibrate?.(8); await show(); }
+  unslide();
   requestAnimationFrame(() => requestAnimationFrame(() => { if (turning === T) { $("#gl").style.visibility = "hidden"; turning = null; } }));
 }
 const still = () => st.set.turn === "none" || calm.matches || !gl.ok;
@@ -366,7 +375,10 @@ addEventListener("pointermove", e => {
   if (d.drag) { const now = performance.now(); d.v = .7 * (d.v || 0) + .3 * (e.clientX - d.px) / Math.max(1, now - (d.pt || now - 16)); d.px = e.clientX; d.pt = now; if (d.T) move(d); }
 });
 function move(d) { const q = clamp((d.px - d.x) * d.drag, 0, 1e4); d.T.t = st.set.turn === "slide" ? clamp(q / G.W, 0, 1) : Math.acos(clamp(1 - q / G.w, -1, 1)) / Math.PI; d.T.draw(d.T.t); }
-function release(d) { const go = d.v * d.drag > .25 || (d.T.t > .36 && d.v * d.drag > -.2), left = go ? 1 - d.T.t : d.T.t; settle(d.T, go, 110 + 230 * left, easeOut); }
+function release(d) { // the page keeps the speed of the finger: a flick finishes quickly, a slow drag settles slowly
+  const go = d.v * d.drag > .25 || (d.T.t > .36 && d.v * d.drag > -.2), left = go ? 1 - d.T.t : d.T.t, far = left * (st.set.turn === "slide" ? G.W : G.w * 1.6), v = Math.abs(d.v || 0);
+  settle(d.T, go, clamp(far / Math.max(v, .9) * 1.6, 120, 420), easeOut);
+}
 function up(e) {
   const d = down; if (!d || e.pointerId !== d.id) return; down = null; clearTimeout(d.timer);
   if (d.held) { if (d.wide) ayahCard(d.from, d.to, e.clientX || d.px, e.clientY || d.y); return; }
@@ -408,8 +420,10 @@ const letGo = () => { scrubbing = false; tip.hidden = true; };
 rail.onchange = () => { const p = +rail.value; letGo(); closePops(); focusAyah = null; travel(() => goTo(p)); };
 for (const e of ["pointerup", "pointercancel", "blur"]) rail.addEventListener(e, () => setTimeout(() => { if (scrubbing) { letGo(); track(cur); } }, 60));
 const reveal = () => { label(); bar.classList.add("on"); }, hide = () => { closePops(); bar.classList.remove("on"); };
-const place = (pop, btn) => { pop.style.top = bar.offsetHeight + "px"; pop.hidden = false; btn.setAttribute("aria-expanded", "true"); }; // drops straight from the bar, flush with its side
-function closePops() { let n = false; for (const p of [$("#list"), $("#pins"), $("#stars"), $("#recite"), $("#ayah")]) if (!p.hidden) { p.hidden = true; n = true; } document.querySelectorAll("#bar [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false")); clearSel(); return n; }
+const place = (pop, btn) => { pop.style.top = bar.offsetHeight + "px"; pop.hidden = false; btn.setAttribute("aria-expanded", "true"); $("#dim").style.top = bar.offsetHeight + "px"; $("#dim").classList.add("on"); };
+$("#dim").onclick = () => closePops();
+const head = (m, t) => { const h = el("div", "phead"), x = el("button"); x.innerHTML = ICON.x; x.setAttribute("aria-label", L().closeMenu); x.onclick = () => closePops(); h.append(el("h3", "", t), x); m.append(h); }; // a title and a way out on every drop-down // drops straight from the bar, flush with its side
+function closePops() { $("#dim").classList.remove("on"); let n = false; for (const p of [$("#list"), $("#pins"), $("#stars"), $("#recite"), $("#ayah")]) if (!p.hidden) { fadeAway(p); p.hidden = true; n = true; } document.querySelectorAll("#bar [aria-expanded=true]").forEach(b => b.setAttribute("aria-expanded", "false")); clearSel(); return n; }
 
 $("#surah").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#surah")); fillList("surah"); };
 $("#pg").onclick = () => { const was = !$("#list").hidden; closePops(); if (was) return; place($("#list"), $("#pg")); fillList("page"); }; // the page number opens the same menu, at the pages
@@ -433,7 +447,7 @@ function fillList(by) { // one menu, three ways to find a place
 }
 $("#marks").onclick = () => { const was = !$("#pins").hidden; closePops(); if (was) return; pinList(); place($("#pins"), $("#marks")); };
 function pinList() { // every bookmark: tap to go there, or edit it
-  const m = $("#pins"); m.textContent = "";
+  const m = $("#pins"); m.textContent = ""; head(m, L().pinHead);
   if (!st.pins.length) m.append(el("p", "", L().pinHint));
   for (const k of [...st.pins].sort((a, b) => a.p - b.p || a.a - b.a)) {
     const d = el("div", "item"), b = el("button", "row"), t = el("span", "", k.n), x = el("button", "x"); t.append(el("small", "", L().pinAt(ayahName(k.s, k.a), num(k.p)))); b.innerHTML = ICON.pin(k.c); b.append(t);
@@ -442,7 +456,7 @@ function pinList() { // every bookmark: tap to go there, or edit it
 }
 $("#saved").onclick = () => { const was = !$("#stars").hidden; closePops(); if (was) return; starList(); place($("#stars"), $("#saved")); };
 function starList() { // every saved ayah: tap to go there, or take it off the list
-  const m = $("#stars"); m.textContent = ""; if (!st.marks.length) m.append(el("p", "", L().emptyMarks));
+  const m = $("#stars"); m.textContent = ""; head(m, L().marks); if (!st.marks.length) m.append(el("p", "", L().emptyMarks));
   st.marks.forEach((k, i) => {
     const d = el("div", "item"), b = el("button", "row"), t = el("span", "", ayahName(k.s, k.a)), x = el("button", "x"); t.append(el("small", "", `${L().page} ${num(k.p)}`)); b.innerHTML = ICON.starOn; b.append(t); b.onclick = () => travel(() => { hide(); toAyah(k.s, k.a); });
     x.innerHTML = ICON.x; x.setAttribute("aria-label", L().unmarkOne(ayahName(k.s, k.a))); x.onclick = () => { st.marks.splice(st.marks.indexOf(k), 1); save(); refresh(); starList(); say(L().unstarred, 5000, () => { st.marks.splice(i, 0, k); save(); refresh(); if (!m.hidden) starList(); }); }; d.append(b, x); m.append(d);
@@ -469,10 +483,14 @@ const toId = id => toAyah(...unId(id));
 async function toAyah(s, a) { const p = pageOf(idOf(s, a)); focusAyah = { s, a, p }; await goTo(p); if (a > 1 && !closed && cur === p) glow(s, a); }
 
 // ---- ayah ------------------------------------------------------------------
-function clearSel(all) { const e = $("#sel"); if (e && (all || !e.classList.contains("reading"))) e.remove(); } // the wash of the ayah being recited stays until it moves on
+function fadeAway(p) { // a closing menu leaves a copy of itself that fades, so nothing simply blinks out
+  if (calm.matches) return; const g = p.cloneNode(true); g.removeAttribute("id"); g.querySelectorAll("[id]").forEach(e => e.removeAttribute("id")); g.className = p.className + " ghost"; g.style.cssText = p.style.cssText + `;left:${p.offsetLeft}px;top:${p.offsetTop}px;width:${p.offsetWidth}px;height:${p.offsetHeight}px;right:auto`;
+  g.setAttribute("aria-hidden", "true"); g.inert = true; g.scrollTop = p.scrollTop; document.body.append(g); setTimeout(() => g.remove(), 160);
+}
+function clearSel(all) { const e = $("#sel"); if (e && (all || !e.classList.contains("reading"))) { e.removeAttribute("id"); e.style.animation = "fadeout .16s ease-in forwards"; setTimeout(() => e.remove(), 170); } } // the wash of the ayah being recited stays until it moves on
 async function outlineAyat(from, to) { // wash over a run of ayat, wherever they lie on the open pages
   const turn = outlineAyat.n = (outlineAyat.n || 0) + 1, open = faces(cur), ds = await Promise.all(open.map(load)); if (closed || turn !== outlineAyat.n) return null; clearSel(true);
-  const N = "http://www.w3.org/2000/svg", svg = document.createElementNS(N, "svg"), ys = []; svg.id = "sel"; svg.setAttribute("width", G.W); svg.setAttribute("height", G.tall ? G.h : G.H);
+  const N = "http://www.w3.org/2000/svg", svg = document.createElementNS(N, "svg"), ys = []; svg.id = "sel"; svg.classList.add("sel"); svg.setAttribute("width", G.W); svg.setAttribute("height", G.tall ? G.h : G.H);
   open.forEach((p, i) => {
     const v = art(p), left = G.two ? G.x + (p % 2 ? G.w : 0) : G.x, y = ds[i].a.filter(q => { const id = idOf(q[0], q[1]); return id >= from && id <= to; }).flatMap(q => q[2]); if (!y.length) return;
     const path = document.createElementNS(N, "path"); path.setAttribute("d", y.map(q => "M" + q.join(" ") + "Z").join("")); path.setAttribute("transform", `translate(${left + v.x} ${G.y + v.y}) scale(${v.s})`); svg.append(path);
@@ -592,6 +610,14 @@ const ICON = {
   next: '<svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M17 4h-2.2v14H17zM4 4v14l9.6-7z"/></svg>',
   pause: '<svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M6 4h3.6v14H6zM12.4 4H16v14h-3.6z"/></svg>',
   loop: '<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V8.5A3.5 3.5 0 0 1 7.5 5H17M14.5 2.5 17 5l-2.5 2.5M18 12v1.5a3.5 3.5 0 0 1-3.5 3.5H5M7.5 19.5 5 17l2.5-2.5"/></svg>',
+  lang: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 5h10M8 3v2M5 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8M13 21l4-10 4 10M14.5 17.5h5"/></svg>',
+  globe: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
+  exit: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v16H5zM9 12h7M13 9l3 3-3 3"/></svg>',
+  info: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.1" stroke-width="2"/></svg>',
+  share: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v8h14v-8"/></svg>',
+  down: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4 4-4M5 19h14"/></svg>',
+  plus2: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><path d="M12 8v8M8 12h8"/></svg>',
+  tick: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>',
   book: '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M10 4.6C8.2 3.4 5.6 3 2.5 3.3v12.2c3.1-.3 5.7.1 7.5 1.3 1.8-1.2 4.4-1.6 7.5-1.3V3.3C14.4 3 11.8 3.4 10 4.6zM10 4.6v12.2"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>',
 };
@@ -603,7 +629,7 @@ let sayT; function say(t, ms = 1800, undo) {
 
 // ---- recitation: ayah by ayah from EveryAyah, streamed ------------------------
 const RATES = [1, 1.25, 1.5, .75], TOTAL = 6236;
-const au = { el: new Audio(), q: [], i: 0, loop: false, rate: 1, live: false, warm: null };
+const au = { two: [new Audio(), new Audio()], k: 0, q: [], i: 0, loop: false, rate: 1, live: false, get el() { return this.two[this.k]; }, get nx() { return this.two[1 - this.k]; } }; // one plays while the other already holds the next ayah
 const mp3 = (s, a) => `https://everyayah.com/data/${RECITERS[st.set.reciter]}/${String(s).padStart(3, "0")}${String(a).padStart(3, "0")}.mp3`;
 const pageSpan = p => [meta.p[p - 1], p < LAST ? meta.p[p] - 1 : TOTAL];
 function recite(from, to) { // a bismillah goes before the first ayah of each surah but al-Fatihah and at-Tawbah
@@ -611,9 +637,11 @@ function recite(from, to) { // a bismillah goes before the first ayah of each su
   au.i = 0; au.live = true; $("#scrub").classList.add("playing"); audioBar(); sing(); reveal();
 }
 async function sing() {
-  const it = au.q[au.i], id = Math.abs(it), [s, a] = unId(id); au.el.src = it < 0 ? mp3(1, 1) : mp3(s, a); au.el.playbackRate = au.rate; au.el.preservesPitch = true;
+  const url = q => { const [s, a] = unId(Math.abs(q)); return q < 0 ? mp3(1, 1) : mp3(s, a); }, it = au.q[au.i], id = Math.abs(it), [s, a] = unId(id), u = url(it);
+  if (au.nx.dataset.u === u) au.k = 1 - au.k; else if (au.el.dataset.u !== u) { au.el.src = u; au.el.dataset.u = u; } // the next ayah is usually waiting already
+  au.nx.pause(); au.el.currentTime = 0; au.el.playbackRate = au.rate; au.el.preservesPitch = true; au.ahead = false;
   au.el.play().then(() => audioBar()).catch(e => { if (e.name !== "AbortError") { say(L().noAudio, 4000); stopReciting(); } });
-  const n = au.q[au.i + 1]; if (n) { const [ns, na] = unId(Math.abs(n)); au.warm = new Audio(n < 0 ? mp3(1, 1) : mp3(ns, na)); au.warm.preload = "auto"; }
+  const n = au.q[au.i + 1] ?? (au.loop ? au.q[0] : null); if (n) { const v = url(n); if (au.nx.dataset.u !== v) { au.nx.src = v; au.nx.dataset.u = v; au.nx.preload = "auto"; au.nx.load(); } }
   if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: ayahName(s, a), artist: L().reciters[st.set.reciter], album: L().app });
   audioBar(); follow(id);
 }
@@ -629,9 +657,16 @@ function skip(d) { // to the next or previous ayah; a bismillah counts with the 
   if (k >= q.length) { if (!au.loop) return stopReciting(); k = q[0] < 0 ? 1 : 0; }
   if (k < 0) k = at; au.i = start(k); sing();
 }
-au.el.onended = () => { au.i++; if (au.i >= au.q.length) { if (!au.loop) return stopReciting(); au.i = 0; } sing(); };
-au.el.onerror = () => { if (au.live && au.el.src) { say(L().noAudio, 4000); stopReciting(); } };
-function stopReciting() { au.live = false; au.el.pause(); au.el.removeAttribute("src"); au.warm = null; $("#scrub").classList.remove("playing"); $("#audio").hidden = true; if ($("#sel")?.classList.contains("reading")) clearSel(true); }
+for (const p of au.two) {
+  p.onended = () => { if (p !== au.el) return; au.i++; if (au.i >= au.q.length) { if (!au.loop) return stopReciting(); au.i = 0; } sing(); };
+  p.onerror = () => { if (p === au.el && au.live && p.src) { say(L().noAudio, 4000); stopReciting(); } };
+  p.onpause = p.onplay = () => { if (p === au.el) audioBar(); };
+  p.ontimeupdate = () => { // the page starts to turn as the last ayah on it ends, so the next one begins on its own page
+    if (p !== au.el || au.ahead || !au.live || closed || turning || !(p.duration - p.currentTime < .5)) return; const n = au.q[au.i + 1]; if (!n) return;
+    const pg = pageOf(Math.abs(n)); if (!faces(cur).includes(pg)) { au.ahead = true; goTo(pg); }
+  };
+}
+function stopReciting() { au.live = false; for (const p of au.two) { p.pause(); p.removeAttribute("src"); delete p.dataset.u; } $("#scrub").classList.remove("playing"); $("#audio").hidden = true; if ($("#sel")?.classList.contains("reading")) clearSel(true); }
 function audioBar() { // play or pause, repeat, speed, and stop, above the page slider
   const w = $("#audio"); if (!au.live) { w.hidden = true; return; } w.hidden = false; w.textContent = ""; const id = Math.abs(au.q[au.i] || 0), [s, a] = unId(id || 1);
   const btn = (html, label, fn, cls) => { const b = el("button", cls || ""); b.innerHTML = html; b.setAttribute("aria-label", label); b.onclick = fn; w.append(b); return b; };
@@ -641,14 +676,13 @@ function audioBar() { // play or pause, repeat, speed, and stop, above the page 
   btn(ICON.loop, L().repeat, () => { au.loop = !au.loop; audioBar(); }).setAttribute("aria-pressed", au.loop);
   const now = el("span", "now"), run = el("span", "", `${L().short[st.set.reciter]} · ${ayahName(s, a)}`); now.append(run); w.append(now);
   requestAnimationFrame(() => { const d = run.scrollWidth - now.clientWidth; now.classList.toggle("long", d > 2); if (d > 2) { now.style.setProperty("--d", (isAr() ? d : -d) + "px"); now.style.setProperty("--t", Math.max(6, d / 12 + 4) + "s"); } }); // too long to fit: it drifts slowly to its end and back
-  btn(num(au.rate) + "×", L().speed, () => { au.rate = RATES[(RATES.indexOf(au.rate) + 1) % RATES.length]; au.el.playbackRate = au.rate; audioBar(); }, "rate").textContent = (isAr() ? num(au.rate).replace(".", "٫") : au.rate) + "×";
+  btn(num(au.rate) + "×", L().speed, () => { au.rate = RATES[(RATES.indexOf(au.rate) + 1) % RATES.length]; for (const p of au.two) p.playbackRate = au.rate; audioBar(); }, "rate").textContent = (isAr() ? num(au.rate).replace(".", "٫") : au.rate) + "×";
   btn(ICON.x, L().stop, stopReciting);
 }
-au.el.onpause = au.el.onplay = () => audioBar();
 if ("mediaSession" in navigator) { const ms = navigator.mediaSession; ms.setActionHandler("play", () => au.el.play()); ms.setActionHandler("pause", () => au.el.pause()); ms.setActionHandler("stop", stopReciting); ms.setActionHandler("nexttrack", () => skip(1)); ms.setActionHandler("previoustrack", () => skip(-1)); }
 $("#play").onclick = () => { const was = !$("#recite").hidden; closePops(); if (was) return; reciteMenu(); place($("#recite"), $("#play")); };
 function reciteMenu() { // who recites, and how much: this page, this surah, or chosen ayat
-  const m = $("#recite"); m.textContent = ""; m.append(el("h3", "", L().reciter));
+  const m = $("#recite"); m.textContent = ""; head(m, L().recite); m.append(el("h4", "", L().reciter));
   const who = el("select", "who"); who.setAttribute("aria-label", L().reciter); // one choice, kept for every recitation until changed
   for (const k of Object.keys(RECITERS).sort((a, b) => L().reciters[a].localeCompare(L().reciters[b], st.set.lang))) { const o = el("option", "", L().reciters[k]); o.value = k; who.append(o); }
   who.value = st.set.reciter; who.onchange = () => { st.set.reciter = who.value; save(); audioBar(); }; m.append(who);
@@ -668,7 +702,7 @@ function reciteMenu() { // who recites, and how much: this page, this surah, or 
 
 // ---- menu ------------------------------------------------------------------
 function controls(m, here) { // switches and choices that redraw the menu page they sit on
-  const set = (k, v) => { st.set[k] = v; save(); apply(); awake(); view(here); if (k === "sound" && v === "on") sound.play(); $(`#menu [data-o="${k}"]`)?.focus({ focusVisible: false }); };
+  const set = (k, v) => { st.set[k] = v; save(); const fade = (k === "paper" || k === "decor") && document.startViewTransition && !calm.matches; fade ? document.startViewTransition(() => apply()) : apply(); awake(); view(here); if (k === "sound" && v === "on") sound.play(); $(`#menu [data-o="${k}"]`)?.focus({ focusVisible: false }); };
   const flip = (k, label, on, off) => { const b = el("button", "row"), i = el("i", "switch"); b.append(el("span", "", label), i); b.dataset.o = k; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", st.set[k] === on); b.onclick = () => set(k, st.set[k] === on ? off : on); m.append(b); };
   const pick = (k, label, opts, note) => { // a row that shows its choice, and opens to change it
     const open = unfolded === k, b = el("button", "row"), now = el("em", "", opts.find(o => o[0] === st.set[k])[1]); b.append(el("span", "", label), now); b.insertAdjacentHTML("beforeend", ICON.more); b.dataset.o = k; b.setAttribute("aria-expanded", open); b.onclick = () => { unfolded = open ? "" : k; view(here); $(`#menu [data-o="${k}"]`)?.focus({ focusVisible: false }); }; m.append(b); if (!open) return;
@@ -679,20 +713,25 @@ function controls(m, here) { // switches and choices that redraw the menu page t
 const look_ = (p, d) => look(p, d); // the settings page has its own "look" button
 const sample = (theme, w, h) => { const c = el("canvas"), d = Math.min(devicePixelRatio || 1, 3); c.width = w * d; c.height = h * d; paintSample(c.getContext("2d"), theme, c.width, c.height); return c; };
 const VIEW = {
-  settings(m) {
-    const { pick } = controls(m, "settings");
-    const look = el("button", "row look"), t = el("span", "", L().look); t.append(el("small", "", L().lookSub)); look.append(sample(look_(st.set.paper), 40, 48), t); look.insertAdjacentHTML("beforeend", ICON.more); look.onclick = () => { unfolded = ""; view("look"); }; m.append(look);
-    pick("trans", L().trans, [["sahih", L().trBy.sahih], ["hilali", L().trBy.hilali], ["none", L().trNone]], L().transNote);
-    pick("lang", L().tongue, [["en", "English"], ["ar", "العربية"]]);
-    const row = (t, sub, fn, to = m) => { const b = el("button", "row"), s = el("span", "", t); if (sub) s.append(el("small", "", sub)); b.append(s); if (fn) b.onclick = fn; to.append(b); };
-    if (navigator.serviceWorker?.controller) row(L().offline, L().offlineSub, saveAll);
-    if (onApple) row(L().addApp, "", () => view("addApp"));
-    m.lastChild.style.border = 0; m.append(el("hr"));
-    row(L().shut, "", () => { shutMenu(); hide(); shut(); }); row(L().about, "", () => view("about"));
-    if (self.claude) { const w = el("claude-share"); w.hidden = true; m.append(w); row(L().share, "", null, w); } else row(L().share, "", shareApp);
+  settings(m) { // four tiles for what people change most, then the app's own actions
+    const tiles = el("div", "tiles"), tile = (icon, t, sub, v, art) => { const b = el("button", "tile"), w = el("span", "tic"); if (art) w.append(art); else w.innerHTML = icon; b.append(w, el("b", "", t), el("small", "", sub)); b.onclick = () => { unfolded = ""; view(v); }; tiles.append(b); };
+    tile("", L().look, `${L()[st.set.paper]} · ${L().decors[st.set.decor]}`, "look", sample(look_(st.set.paper), 30, 36));
+    tile(ICON.lang, L().trans, st.set.trans === "none" ? L().trNone : L().trBy[st.set.trans], "trans");
+    tile(ICON.play, L().reciter, L().short[st.set.reciter], "reciter");
+    tile(ICON.globe, L().tongue, st.set.lang === "ar" ? "العربية" : "English", "lang");
+    m.append(tiles);
+    const card = el("div", "card"), row = (icon, t, sub, fn, to = card, more) => { const b = el("button", "row"), s = el("span", "", t); if (sub) s.append(el("small", "", sub)); b.innerHTML = icon; b.append(s); if (more) b.insertAdjacentHTML("beforeend", ICON.more); if (fn) b.onclick = fn; to.append(b); };
+    if (navigator.serviceWorker?.controller) row(ICON.down, L().offline, L().offlineSub, saveAll);
+    if (onApple) row(ICON.plus2, L().addApp, "", () => view("addApp"), card, true);
+    row(ICON.exit, L().shut, "", () => { shutMenu(); hide(); shut(); }); row(ICON.info, L().about, "", () => view("about"), card, true);
+    if (self.claude) { const w = el("claude-share"); w.hidden = true; card.append(w); row(ICON.share, L().share, "", null, w); } else row(ICON.share, L().share, "", shareApp);
+    m.append(card);
   },
+  trans(m) { choose(m, "trans", [["sahih", L().trBy.sahih], ["hilali", L().trBy.hilali], ["none", L().trNone]], L().transNote); },
+  reciter(m) { choose(m, "reciter", Object.keys(RECITERS).sort((a, b) => L().reciters[a].localeCompare(L().reciters[b], st.set.lang)).map(k => [k, L().reciters[k]])); },
+  lang(m) { choose(m, "lang", [["en", "English"], ["ar", "العربية"]]); },
   look(m) {
-    const { set, flip, pick } = controls(m, "look");
+    const card = el("div", "card"), { set } = controls(m, "look"), { flip, pick } = controls(card, "look");
     const g = el("div", "papers"); g.setAttribute("role", "group"); g.setAttribute("aria-label", L().paper); // each drawn with that paper's own colours
     for (const k in THEMES) { const b = el("button"); b.append(sample(look_(k), 80, 96), el("span", "", L()[k])); b.setAttribute("aria-pressed", st.set.paper === k); b.onclick = () => { set("paper", k); $("#menu .papers [aria-pressed=true]")?.focus({ focusVisible: false }); }; g.append(b); } m.append(g);
     const dc = el("div", "decors"); dc.setAttribute("role", "group"); dc.setAttribute("aria-label", L().decor); dc.append(el("span", "", L().decor)); // the decoration's colour, beside any paper
@@ -700,19 +739,24 @@ const VIEW = {
     flip("fit", L().border, "border", "close");
     pick("layout", L().layout, [["auto", L().auto], ["one", L().one], ["two", L().two]]);
     pick("turn", L().turn, [["paper", L().tPaper], ["slide", L().tSlide], ["none", L().tNone]], calm.matches ? L().calm : !gl.ok ? L().noGl : "");
-    flip("sound", L().sound, "on", "off"); flip("awake", L().awake, "on", "off");
-    m.lastChild.style.border = 0;
+    flip("sound", L().sound, "on", "off"); if ("vibrate" in navigator) flip("buzz", L().buzz, "on", "off"); flip("awake", L().awake, "on", "off");
+    m.append(card);
   },
-  addApp(m) { const d = el("div", "about"), o = el("ol"); d.append(el("p", "", L().addWhy), o); for (const t of L().addSteps) o.append(el("li", "", t)); d.append(el("p", "", L().addMissing)); m.append(d); },
-  about(m) { const d = el("div", "about"); d.innerHTML = L().aboutText; m.append(d); },
+  addApp(m) { const d = el("div", "about card"), o = el("ol"); d.append(el("p", "", L().addWhy), o); for (const t of L().addSteps) o.append(el("li", "", t)); d.append(el("p", "", L().addMissing)); m.append(d); },
+  about(m) { const d = el("div", "about card"); d.innerHTML = L().aboutText; m.append(d); },
 };
+function choose(m, k, opts, note) { // one choice from a short list; the tick shows the current one, and choosing goes back
+  const card = el("div", "card"); card.setAttribute("role", "radiogroup");
+  for (const [v, t] of opts) { const b = el("button", "row pickrow"), s = el("span", "", t); if (k === "lang") s.lang = v; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", st.set[k] === v); b.append(s); if (st.set[k] === v) b.insertAdjacentHTML("beforeend", ICON.tick); b.onclick = () => { st.set[k] = v; save(); apply(); view("settings"); }; card.append(b); }
+  m.append(card); if (note) m.append(el("p", "hint", note));
+}
 async function shareApp() { // the device's own share sheet, or a copied link
   const url = location.origin + location.pathname;
   if (navigator.share) { try { await navigator.share({ title: L().app, url }); } catch {} return; }
   try { await navigator.clipboard.writeText(url); shutMenu(); say(L().copied); } catch { say(url, 8000); }
 }
 let unfolded = ""; // the settings row lying open
-const TITLE = { settings: "settings", look: "look", addApp: "addApp", about: "about" };
+const TITLE = { settings: "settings", look: "look", trans: "trans", reciter: "reciter", lang: "tongue", addApp: "addApp", about: "about" };
 const onApple = !self.claude && !navigator.standalone && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)); // Safari never offers to install, so the menu explains how
 
 function view(v) {
@@ -745,7 +789,7 @@ let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() 
   landed(); closePops(); measure(); flush(); scroller.scrollTop = 0; show();
 }, 160); });
 try { await Promise.race([document.fonts.load("40px Hafs", "ٱلۡقُرۡءَانُ"), new Promise(r => setTimeout(r, 4000))]); } catch {}
-apply(); faces(cur).forEach(p => sheet(p).catch(() => {})); // ready under the cover
+apply(); [cur, cur + step()].filter(p => p <= LAST).flatMap(faces).forEach(p => sheet(p).then(c => gl.ok && gl.tex(c)).catch(() => {})); // ready under the cover
 scroller.focus({ preventScroll: true });
 
 // bookmarks and place follow a signed-in reader to their other devices
