@@ -72,8 +72,8 @@ function measure() {
   G = { W, H, two, close, bare, tall: false, full: false, edge: 0 };
   const css = getComputedStyle(document.documentElement);
   if (two) {
-    const m = short ? 6 : Math.max(18, H * .035), e = G.edge = short ? 3 : 9;
-    G.h = Math.min(H - 2 * m, (W - 2 * (m + e)) / 2 / ratio); G.w = G.h * ratio; G.x = W / 2 - G.w; G.y = (H - G.h) / 2;
+    const m = short ? 6 : Math.max(18, H * .035), e = G.edge = short ? 3 : 9, mv = 0; // the pages run from the top of the screen to the bottom, as large as they can be
+    G.h = Math.min(H - 2 * mv, (W - 2 * (m + e)) / 2 / ratio); G.w = G.h * ratio; G.x = W / 2 - G.w; G.y = (H - G.h) / 2;
   } else if (wide > 1) { // one page sideways: the script fills the width, and the page scrolls
     G.tall = true; G.w = W; G.roomy = W >= 1600; G.h = Math.min(G.roomy ? W - 2 * 404 : W, Math.max(960, H * 1.75)) / ratio; G.x = G.y = 0; // a wide screen keeps room beside the page for the menus
   } else { G.full = wide < .82; G.w = W; G.h = H; G.x = G.y = 0; if (!G.full) G.pad = Math.max(14, H * .025); } // one page: plain paper from edge to edge
